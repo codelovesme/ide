@@ -56,7 +56,7 @@ SettingsUses { json } =>
 ReadSettings { text } =>
     if text = null, return Prefs { values = defaults, problem = "" }
     emit Parse { text = text } to parser get parsed
-    if parsed ∈ Exception
+    if parsed is Exception
         return Prefs { values = defaults, problem = "settings.json is not valid JSON — using the defaults" }
     given = parsed.value
     if given ∉ Object

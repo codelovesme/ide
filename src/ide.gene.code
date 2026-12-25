@@ -135,7 +135,7 @@ Organelles { from } =>
 | Links them, and hands each gene the ones it uses.
 UseOrganelles { from } =>
     emit Organelles { from = from } to this get linked
-    if linked ∈ Exception, return linked
+    if linked is Exception, return linked
     vars = linked.env
     files = linked.fs
     texts = linked.strings
@@ -145,7 +145,6 @@ UseOrganelles { from } =>
     procs = linked.process
     control_server = linked.control
     control_json = linked.json
-    emit ContextUses { strings = linked.strings } to this
     emit SettingsUses { json = linked.json } to this
     emit KeysUses { json = linked.json, strings = linked.strings } to this
     emit EditorUses { texts = linked.strings } to this
@@ -164,14 +163,14 @@ CopyText { text } =>
     copied = text
     if clipboard = null, return Copied
     emit Copy { text = text } to clipboard get put
-    if put ∈ Exception, message = "Copied here only — the desktop's clipboard said: " + put.message
+    if put is Exception, message = "Copied here only — the desktop's clipboard said: " + put.message
     return Copied
 
 | What is on the clipboard.
 PasteText =>
     if clipboard = null, return Text { text = copied }
     emit Paste {} to clipboard get got
-    if got ∈ Exception, return Text { text = copied }
+    if got is Exception, return Text { text = copied }
     return Text { text = got.text }
 
 | The ide's own clipboard only, the desktop's let go (the tests use it,
@@ -180,11 +179,11 @@ UnlinkClipboard =>
     clipboard = null
     return Unlinked
 
-EuglenaHasBeenBorn { cell_name } =>
+EuglenaHasBeenBorn { cell_name, … } =>
     emit UseOrganelles { from = "." } to this get bundled
-    if bundled ∈ Exception
+    if bundled is Exception
         emit UseOrganelles { from = "organelles" } to this get checkout
-        if checkout ∈ Exception, return Failed { reason = "the organelles could not be linked: " + checkout.message }
+        if checkout is Exception, return Failed { reason = "the organelles could not be linked: " + checkout.message }
     emit Get { name = "IDE_FOLDER", default = "" } to vars get chosen
     start_in = chosen.value
     | Otherwise the folder it was started in — as fs resolves `.`, since
@@ -199,16 +198,15 @@ EuglenaHasBeenBorn { cell_name } =>
     if config = "", config = home.value + "/.config"
     emit SettingsAt { dir = config + "/codelovesme-ide" } to this
     emit OpenFolder { path = start_in } to this get opened
-    if opened ∈ Failed, return opened
+    if opened is Failed, return opened
     if settings["workbench.sideBar.visible"], emit ShowExplorer { focused = true } to this
     emit Start { mouse = "Mouse" } to term get started
-    if started ∈ Exception, return Failed { reason = started.message }
+    if started is Exception, return Failed { reason = started.message }
     cols = started.cols
     rows = started.rows
     running = true
     emit StartControl to this get connected
-    if connected ∈ Failed, message = "IDE control unavailable: " + connected.reason
-    emit CheckCliUpdates to this
+    if connected is Failed, message = "IDE control unavailable: " + connected.reason
     emit Render to this
     return Alive { cell_name = cell_name }
 
@@ -218,18 +216,17 @@ Resize { cols as width, rows as height } =>
     emit Render to this
     return Resized
 
-Key { name, text, event } =>
+Key { name, text, event, … } =>
     if not running, return Ignored
     message = ""
     emit HandleKey { name = name, text = text, event = event } to this get handled
-    if handled ∈ Exception, message = "Error: " + handled.message
-    emit SendQueued to this
+    if handled is Exception, message = "Error: " + handled.message
     emit Render to this
     return handled
 
 | A held shortcut belongs to the terminal that received its press, even if
 | another pane has the focus by the time the key is released.
-KeyReleased { name } =>
+KeyReleased { name, … } =>
     target = null
     if name = "space" or name = "ctrl+space" or name = "left_control" or name = "ctrl+left_control" or name = "right_control" or name = "ctrl+right_control" or name = "escape", target = voice_terminal
     if target = null and focus = "terminal"
@@ -240,21 +237,21 @@ KeyReleased { name } =>
     return Noted
 
 | The mouse (pushed by tty, which asks the terminal for it at Start).
-Mouse { kind, button, row, col, shift, alt, ctrl, clicks } =>
+Mouse { kind, button, row, col, shift, alt, ctrl, clicks, … } =>
     if not running, return Ignored
     message = ""
     emit HandleMouse { kind = kind, button = button, row = row, col = col, shift = shift, alt = alt, ctrl = ctrl, clicks = clicks } to this get handled
-    if handled ∈ Exception, message = "Error: " + handled.message
+    if handled is Exception, message = "Error: " + handled.message
     emit Render to this
     return handled
 
 | A terminal's screen changed (pushed by the pty organelle): draw again.
-TerminalOutput { id } =>
+TerminalOutput { id, … } =>
     if running, emit Render to this
     return Drawn
 
 | A terminal's shell ended: its tab closes, as in VS Code.
-TerminalExited { id, code } =>
+TerminalExited { id, code, … } =>
     still_hidden = []
     loop kept over hidden_panes.terminal
         if kept.view.id ≠ id, still_hidden += kept
@@ -641,7 +638,7 @@ ToggleTerminal =>
         return Toggled
     if focus = "terminal"
         emit FocusSlot { slot = "c" } to this get back
-        if back ∉ Focused, emit FocusNext to this
+        if back is not Focused, emit FocusNext to this
         return Toggled
     emit FindTerminal { id = open_terminals.ids[0] } to this get where
     emit Reveal { group = where.group, tab = where.tab } to this
@@ -677,7 +674,7 @@ NewTerminal { slot } =>
         if shell_parts.value[length - 1] = "bash", open_request = open_request + { args = ["--rcfile", control.bashrc, "-i"] }
     if shell ≠ "", open_request = open_request + { command = shell }
     emit open_request to shells get opened
-    if opened ∈ Exception
+    if opened is Exception
         message = "Error: a terminal could not be opened: " + opened.message
         return Failed
     terminals_opened += 1
@@ -752,10 +749,10 @@ PromptKey { name, text } =>
     prompt = null
     if name = "y" and asked.kind = "close"
         emit SaveFile to this get saved
-        if saved ∉ Saved, return Cancelled
+        if saved is not Saved, return Cancelled
     if name = "y" and asked.kind = "quit"
         emit SaveAll to this get all_saved
-        if all_saved ∉ Saved, return Cancelled
+        if all_saved is not Saved, return Cancelled
     if asked.kind = "close", emit CloseFile to this
     if asked.kind = "quit", emit Quit to this
     return Answered
@@ -775,11 +772,11 @@ OpenFolder { path } =>
         message = "Error: not a folder: " + path
         return Failed { reason = message }
     emit Config { base_path = target } to files get configured
-    if configured ∈ Exception
+    if configured is Exception
         message = "Error: " + configured.message
         return Failed { reason = message }
     emit ListDir { path = "." } to files get listing
-    if listing ∈ Exception
+    if listing is Exception
         message = "Error: " + listing.message
         return Failed { reason = message }
     emit Children { entries = listing.entries, parent = "", depth = 0 } to this get kids
@@ -822,7 +819,7 @@ TreeKey { name } =>
     wants_open = name = "enter" or name = "right" or name = "space"
     if node.is_dir and wants_open and not node.open
         emit ListDir { path = node.path } to files get listing
-        if listing ∈ Exception
+        if listing is Exception
             message = "Error: " + listing.message
             return Handled
         emit Children { entries = listing.entries, parent = node.path, depth = node.depth + 1 } to this get kids
@@ -841,7 +838,7 @@ TreeKey { name } =>
         keep = current
         emit OpenFile { path = node.path } to this get opened
         | Space shows the file and leaves the keys in the explorer.
-        if opened ∈ Opened and name = "space", emit FocusGroupAt { index = keep } to this
+        if opened is Opened and name = "space", emit FocusGroupAt { index = keep } to this
     return Handled
 
 | Where a file opens: the focused group when it shows a file, else the
@@ -861,7 +858,7 @@ OpenFile { path } =>
         emit Reveal { group = found.group, tab = found.tab } to this
         return Opened
     emit ReadFile { path = path } to files get read
-    if read ∈ Exception
+    if read is Exception
         message = "Error: " + read.message
         return Failed
     emit Split { value = read.content, separator = "\n" } to texts get split
@@ -1121,7 +1118,7 @@ EditorKey { name, text } =>
     if edited = null
         emit EditAll { buffer = file, name = name, text = text, page = editor_page } to this get keyed
         edited = keyed
-    if edited ∈ Exception
+    if edited is Exception
         message = "Error: " + edited.message
         return Failed
     if not edited.changed
@@ -1178,14 +1175,14 @@ WriteBuffer { buffer } =>
     store = files
     if buffer.store = "prefs", store = prefs
     emit WriteFile { path = buffer.path, content = joined.value } to store get written
-    if written ∈ Exception, return Failed { reason = written.message }
+    if written is Exception, return Failed { reason = written.message }
     return Written
 
 SaveFile =>
     if file = null, return Nothing
     if file.readonly, return Nothing
     emit WriteBuffer { buffer = file } to this get written
-    if written ∈ Failed
+    if written is Failed
         message = "Error: " + written.reason
         return Failed
     emit Join { value = file.lines, separator = "\n" } to texts get saved_text
@@ -1208,7 +1205,7 @@ SaveAll =>
         loop tab over group.tabs
             if tab.kind = "file" and tab.dirty
                 emit WriteBuffer { buffer = tab } to this get written
-                if written ∈ Failed
+                if written is Failed
                     message = "Error: " + tab.path + ": " + written.reason
                     return Failed
     return Saved
@@ -1264,7 +1261,7 @@ Quit =>
 | Where the settings are kept: `dir`/settings.json. Loads them.
 SettingsAt { dir } =>
     emit Config { base_path = dir } to prefs get configured
-    if configured ∈ Exception
+    if configured is Exception
         message = "Error: settings: " + configured.message
         return Failed
     settings_dir = configured.base_path
@@ -1279,7 +1276,7 @@ LoadKeybindings =>
     text = null
     if there.is_file
         emit ReadFile { path = "keybindings.json" } to prefs get read
-        if read ∉ Exception, text = read.content
+        if read is not Exception, text = read.content
     emit ReadBindings { text = text } to this get table
     keytable = table
     if table.problem ≠ "", message = "Error: " + table.problem
@@ -1291,7 +1288,7 @@ LoadSettings =>
     text = null
     if there.is_file
         emit ReadFile { path = "settings.json" } to prefs get read
-        if read ∉ Exception, text = read.content
+        if read is not Exception, text = read.content
     emit ReadSettings { text = text } to this get read_back
     settings = read_back.values
     if settings["workbench.sideBar.location"] = "right" and explorer_slot = "l", explorer_slot = "r"
@@ -1312,7 +1309,7 @@ StoreSetting { key, value ∈ Any } =>
     settings = settings + { "$key" = value }
     emit WriteSettings { values = settings } to this get written_text
     emit WriteFile { path = "settings.json", content = written_text.text } to prefs get written
-    if written ∈ Exception
+    if written is Exception
         message = "Error: settings could not be saved: " + written.message
     emit LoadSettings to this
     if file ≠ null and file.store = "prefs" and file.path = "settings.json" and not file.dirty
@@ -1331,7 +1328,7 @@ OpenPrefsFile { name } =>
             first_text = written_settings.text
         emit WriteFile { path = name, content = first_text } to prefs
     emit ReadFile { path = name } to prefs get read
-    if read ∈ Exception
+    if read is Exception
         message = "Error: " + read.message
         return Failed
     emit Split { value = read.content, separator = "\n" } to texts get split
@@ -1381,8 +1378,8 @@ TerminalScreens { placed } =>
             if back = null, back = 0
             emit Screen { id = view.id, scroll = back } to shells get screen
             | Scrolled no further than there was.
-            if screen ∉ Exception, terminal_scrolls = terminal_scrolls + { "$view.id" = screen.scrolled }
-            if screen ∉ Exception, screens = screens + { "$view.id" = screen }
+            if screen is not Exception, terminal_scrolls = terminal_scrolls + { "$view.id" = screen.scrolled }
+            if screen is not Exception, screens = screens + { "$view.id" = screen }
     return Screens { screens = screens }
 
 Render =>
@@ -1391,7 +1388,7 @@ Render =>
     emit Placement { state = state } to this get placement
     emit TerminalScreens { placed = placement.placed } to this get terminal_screens
     emit Frame { state = state, placement = placement, screens = terminal_screens.screens } to this get screen
-    if screen ∈ Exception
+    if screen is Exception
         emit Draw { rows = [[{ text = " Error: the screen could not be drawn: " + screen.message, style = "status_warn" }]] } to term
         return Failed
     tree_top = screen.tree_top
@@ -1413,7 +1410,7 @@ Render =>
 | A command's output, run in the open folder; "" when it fails.
 RunQuiet { command, args } =>
     emit Run { command = command, args = args, cwd = folder } to procs get ran
-    if ran ∈ Exception or not ran.success, return Text { text = "" }
+    if ran is Exception or not ran.success, return Text { text = "" }
     emit Trim { value = ran.stdout } to texts get out
     return Text { text = out.value }
 
@@ -1440,7 +1437,7 @@ NewHere =>
 NewWindow =>
     script = "if [ -x ./ide ]; then l=\"\$(pwd)/ide\"; else l=\$(command -v ide || echo \"\$HOME/.local/bin/ide\"); fi; c=\$(command -v cdlvsm-console || echo \"\$HOME/.local/bin/cdlvsm-console\"); if [ -x \"\$c\" ]; then setsid -f \"\$c\" -e \"\$l\" \"\$0\"; elif command -v gnome-terminal >/dev/null; then setsid -f gnome-terminal -- \"\$l\" \"\$0\"; else setsid -f x-terminal-emulator -e \"\$l\" \"\$0\"; fi >/dev/null 2>&1"
     emit Run { command = "/bin/sh", args = ["-c", script, folder] } to procs get launched
-    if launched ∈ Exception or not launched.success
+    if launched is Exception or not launched.success
         message = "Another window could not be opened"
         return Failed
     message = "Another ide is opening on " + folder
@@ -1494,7 +1491,7 @@ CreateNewFile { dir, name } =>
         message = "Error: " + path + " is not a name inside the folder"
         return Failed
     emit Exists { path = safe.path } to files get there
-    if there ∉ Exception and (there.is_file or there.is_dir)
+    if there is not Exception and (there.is_file or there.is_dir)
         message = "Error: " + safe.path + " is there already"
         return Failed
     made = null
@@ -1504,7 +1501,7 @@ CreateNewFile { dir, name } =>
     if not is_folder
         emit WriteFile { path = safe.path, content = "" } to files get made_file
         made = made_file
-    if made ∈ Exception
+    if made is Exception
         message = "Error: " + made.message
         return Failed
     emit RefreshTree { reveal = safe.path } to this
@@ -1527,7 +1524,7 @@ RefreshTree { reveal } =>
             on_the_way = on_the_way + part
             opened = opened + { "$on_the_way" = true }
     emit ListDir { path = "." } to files get listing
-    if listing ∈ Exception, return Failed
+    if listing is Exception, return Failed
     emit Children { entries = listing.entries, parent = "", depth = 0 } to this get kids
     nodes = kids.nodes
     i = 0
@@ -1536,7 +1533,7 @@ RefreshTree { reveal } =>
         if node = null, break
         if node.is_dir and opened[node.path] = true
             emit ListDir { path = node.path } to files get inner
-            if inner ∉ Exception
+            if inner is not Exception
                 emit Children { entries = inner.entries, parent = node.path, depth = node.depth + 1 } to this get inner_kids
                 emit Expand { nodes = nodes, index = i, children = inner_kids.nodes } to this get grown
                 nodes = grown.nodes
@@ -1583,7 +1580,7 @@ GoSpot { step } =>
     spot_at = target
     navigating = true
     emit OpenFile { path = spot.path } to this get opened
-    if opened ∈ Opened and file ≠ null and file.path = spot.path
+    if opened is Opened and file ≠ null and file.path = spot.path
         emit Length { value = file.lines } to core get { value as size }
         row = spot.row
         if row ≥ size, row = size - 1
@@ -1693,21 +1690,21 @@ WithHidden =>
 
 StartControl =>
     emit Run { command = "python3", args = [control_helper, "init"] } to procs get initialized
-    if initialized ∈ Exception or not initialized.success, return Failed { reason = "python3 is required for IDE control" }
+    if initialized is Exception or not initialized.success, return Failed { reason = "python3 is required for IDE control" }
     emit Parse { text = initialized.stdout } to control_json get parsed
-    if parsed ∈ Exception, return Failed { reason = "invalid IDE control initialization" }
+    if parsed is Exception, return Failed { reason = "invalid IDE control initialization" }
     pending = parsed.value
     emit Config { host = "127.0.0.1", port = 0 } to control_server get configured
-    if configured ∈ Exception
+    if configured is Exception
         emit DropControl { descriptor = pending.descriptor } to this
         return Failed { reason = configured.message }
     emit Listen to control_server get listening
-    if listening ∈ Exception or not listening.ok
+    if listening is Exception or not listening.ok
         emit DropControl { descriptor = pending.descriptor } to this
         return Failed { reason = "IDE control could not listen" }
     ready = pending + { port = listening.port }
     emit Run { command = "python3", args = [control_helper, "publish"], stdin = "$ready" } to procs get published
-    if published ∈ Exception or not published.success
+    if published is Exception or not published.success
         emit Stop to control_server
         emit DropControl { descriptor = pending.descriptor } to this
         return Failed { reason = "IDE control descriptor could not be published" }
@@ -1720,12 +1717,12 @@ DropControl { descriptor } =>
     emit Run { command = "python3", args = [control_helper, "--session-file", descriptor, "cleanup"] } to procs
     return Dropped
 
-Request { method, path, body, headers } =>
+Request { method, path, body, headers, … } =>
     if control = null, return Response { status = 503, body = "{\"error\":\"IDE control is not running\"}", content_type = "application/json" }
     if headers.authorization ≠ "Bearer " + control.token, return Response { status = 401, body = "{\"error\":\"unauthorized\"}", content_type = "application/json" }
     if method ≠ "POST" or path ≠ "/v1/control", return Response { status = 404, body = "{\"error\":\"unknown control route\"}", content_type = "application/json" }
     emit Parse { text = body } to control_json get parsed
-    if parsed ∈ Exception, return Response { status = 400, body = "{\"error\":\"invalid JSON\"}", content_type = "application/json" }
+    if parsed is Exception, return Response { status = 400, body = "{\"error\":\"invalid JSON\"}", content_type = "application/json" }
     emit ControlAction { request = parsed.value } to this get result
     status = 200
     if result.ok = false, status = 400

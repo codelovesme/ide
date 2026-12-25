@@ -269,7 +269,7 @@ ReadBindings { text } =>
         emit Bindings { user = null } to this get table
         return table
     emit Parse { text = text } to parser get parsed
-    if parsed ∈ Exception
+    if parsed is Exception
         emit Bindings { user = null } to this get fallback
         return fallback + { problem = "keybindings.json is not valid JSON — using the defaults" }
     emit Bindings { user = parsed.value } to this get table

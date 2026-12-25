@@ -89,7 +89,7 @@ WhereNow {} =>
 | The organelles, linked the way the ide links them (tools/organelles.sh
 | lays them out first).
 emit UseOrganelles { from = "organelles" } to this get lib
-assert lib ∈ Linked
+assert lib is Linked
 files = lib.fs
 prefs_fs = lib.prefs
 json_lib = lib.json
@@ -116,7 +116,7 @@ emit WriteFile { path = "src/notes.md", content = "notes" } to files
 emit WriteFile { path = ".git/HEAD", content = "ref" } to files
 
 emit OpenFolder { path = root } to this get opened
-assert opened ∈ Opened
+assert opened is Opened
 emit ShowExplorer { focused = true } to this
 emit State to this get s
 assert s.folder = root
@@ -130,7 +130,7 @@ assert start.groups = ["l:explorer"]
 
 | A folder that is not there is refused, and the one open stays open.
 emit OpenFolder { path = root + "/nope" } to this get missing
-assert missing ∈ Failed
+assert missing is Failed
 
 | Enter on a folder opens it; left closes it again.
 emit HandleKey { name = "enter", text = "" } to this
@@ -232,7 +232,7 @@ emit WhereNow to this get explorer_left
 assert explorer_left.groups = ["c:file", "r:file", "l:explorer"]
 | A place that is not one is refused.
 emit MoveCurrent { into = "middle" } to this get nowhere
-assert nowhere ∈ Failed
+assert nowhere is Failed
 
 | Resizing: with the explorer focused, Ctrl+K → widens the left.
 emit HandleKey { name = "ctrl+k", text = "" } to this
@@ -277,7 +277,7 @@ emit State to this get in_terminal
 assert in_terminal.focus = "terminal"
 | Push-to-talk belongs to the terminal; it must not hide the pane.
 emit HandleKey { name = "ctrl+space", text = "" } to this get voice_press
-assert voice_press ∈ Typed
+assert voice_press is Typed
 emit State to this get after_voice_press
 assert after_voice_press.focus = "terminal"
 emit KeyReleased { name = "space" } to this

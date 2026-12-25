@@ -177,7 +177,7 @@ EditorView { pane, buffer, focused, wrap } =>
     if buffer.path[length - 5, length) = ".code"
         emit Join { value = buffer.lines, separator = "\n" } to texts get source
         emit Highlight { source = source.value, from = t, until = t + h } to colours get lit
-        if lit ∈ Highlighted, coloured = lit.lines
+        if lit is Highlighted, coloured = lit.lines
 
     cursor_row = 2 + pane.y
     cursor_col = pane.x + gutter
