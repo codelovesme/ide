@@ -59,16 +59,18 @@ menus = [
     }
 ]
 
+type Open = { index ∈ Number, item ∈ Number }
+
 dropdown_label = 28
 dropdown_keys = 16
 
 | A key while a menu is open. Answers the menu after it (null: closed)
 | and the command it chose (null: none).
-MenuKey { open, name } =>
+MenuKey { open ∈ Open, name ∈ String } =>
     index = open.index
     item = open.item
-    send Length { value = menus[index].items } to core get { value as count }
-    send Length { value = menus } to core get { value as menu_count }
+    send Length { value = menus[index].items } to this get { value as count }
+    send Length { value = menus } to this get { value as menu_count }
     if name = "escape" or name = "f10", return MenuResult { open = null, command = null }
     if name = "alt+f", return MenuResult { open = { index = 0, item = 0 }, command = null }
     if name = "alt+v", return MenuResult { open = { index = 1, item = 0 }, command = null }
@@ -95,14 +97,14 @@ MenuKey { open, name } =>
     return MenuResult { open = open, command = null }
 
 | Row 0: the menus on the left, `title` on the right of the same bar.
-MenuBar { width, open, title } =>
+MenuBar { width ∈ Number, open ∈ Open ∪ Null, title ∈ String } =>
     spans = [{ text = " ", style = "menu" }]
     used = 1
     loop i, m over menus
         style = "menu"
         if open ≠ null and open.index = i, style = "menu_active"
         label = " " + m.title + " "
-        send Length { value = label } to core get { value as label_width }
+        send Length { value = label } to this get { value as label_width }
         used += label_width
         spans += { text = label, style = style }
     spans += { text = title + " ", width = width - used, align = "right", style = "title" }
@@ -113,11 +115,11 @@ MenuBar { width, open, title } =>
 
 | What a click at `row`, `col` is on: a menu title (`index`), an item of
 | the open menu (`command`), or neither (-1, null).
-MenuAt { open, row, col } =>
+MenuAt { open ∈ Open ∪ Null, row ∈ Number, col ∈ Number } =>
     if row = 0
         x = 1
         loop i, m over menus
-            send Length { value = " " + m.title + " " } to core get { value as w }
+            send Length { value = " " + m.title + " " } to this get { value as w }
             if col ≥ x and col < x + w, return MenuHit { index = i, command = null }
             x = x + w
         return MenuHit { index = -1, command = null }
@@ -129,7 +131,7 @@ MenuAt { open, row, col } =>
 
 | The open menu's items, dropped down under its title, each with the key
 | that runs it (`labels`, from the key table — so keybindings.json shows).
-Dropdown { open, labels } =>
+Dropdown { open ∈ Open, labels ∈ Object of String } =>
     m = menus[open.index]
     out = []
     loop i, entry over m.items

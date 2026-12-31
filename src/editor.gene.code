@@ -14,7 +14,21 @@
 | The `strings` organelle, handed over when the ide links it.
 texts = null
 
-EditorUses { texts as given } =>
+type Cell = { row ∈ Number, col ∈ Number }
+type Cursor = { row ∈ Number, col ∈ Number, want ∈ Number ∪ Null, anchor ∈ Cell ∪ Null, … }
+type Buffer = {
+    lines ∈ Array of String
+    row ∈ Number
+    col ∈ Number
+    want ∈ Number ∪ Null
+    anchor ∈ Cell ∪ Null
+    extra ∈ Array of Cursor ∪ Null
+    top ∈ Number ∪ Null
+    path ∈ String ∪ Null
+    …
+}
+
+EditorUses { texts ∈ Any as given } =>
     texts = given
     return Using
 
@@ -42,25 +56,25 @@ separators = {
 }
 
 | The indentation of `line` (as spaces), and whether it opens a block.
-Indent { line } =>
+Indent { line ∈ String } =>
     n = 0
     loop
         if line[n] ≠ " ", break
         n += 1
     send Trim { value = line } to texts get trimmed
-    body = trimmed.value
-    send Length { value = body } to core get { value as size }
+    body = trimmed.value as String
+    send Length { value = body } to this get { value as size }
     opens = false
     if size ≥ 2 and body[size - 2, size) = "=>", opens = true
     if body[0, 3) = "if " or body = "loop" or body[0, 5) = "loop "
         send Split { value = body, separator = "," } to texts get parts
-        send Length { value = parts.value } to core get { value as pieces }
-        if pieces = 1, opens = true
+        pieces = parts.value as Array of String
+        if pieces[1] = null, opens = true
     return Indented { spaces = line[0, n), width = n, opens = opens }
 
 | The column a word move lands on, going `step` (1 or -1) from `col`.
-WordMove { line, col, step } =>
-    send Length { value = line } to core get { value as size }
+WordMove { line ∈ String, col ∈ Number, step ∈ Number } =>
+    send Length { value = line } to this get { value as size }
     at = col
     if step < 0
         loop
@@ -132,7 +146,7 @@ moves = { left = true, right = true, up = true, down = true, home = true, "end" 
 | The selection of `buffer` in order: from `start` to `stop` (each
 | `{ row, col }`); `empty` when there is none. `buffer.anchor` is where it
 | began, the cursor where it ends.
-Selection { buffer } =>
+Selection { buffer ∈ { row ∈ Number, col ∈ Number, anchor ∈ Cell ∪ Null, … } } =>
     here = { row = buffer.row, col = buffer.col }
     anchor = buffer.anchor
     if anchor = null, return Range { start = here, stop = here, empty = true }
@@ -142,9 +156,9 @@ Selection { buffer } =>
 
 | Where `part` first is in `text` at or after character `from`, or -1
 | (the strings organelle in use has no IndexOf).
-IndexIn { text, part, from } =>
-    send Length { value = text } to core get { value as size }
-    send Length { value = part } to core get { value as want }
+IndexIn { text ∈ String, part ∈ String, from ∈ Number } =>
+    send Length { value = text } to this get { value as size }
+    send Length { value = part } to this get { value as want }
     i = from
     loop
         if i + want > size, break
@@ -153,7 +167,7 @@ IndexIn { text, part, from } =>
     return At { value = -1 }
 
 | The selected text (lines joined with "\n"), "" with none.
-SelectedText { buffer } =>
+SelectedText { buffer ∈ Buffer } =>
     send Selection { buffer = buffer } to this get picked
     if picked.empty, return Text { text = "" }
     start = picked.start
@@ -169,7 +183,7 @@ SelectedText { buffer } =>
     return Text { text = out }
 
 | The selection taken out; the cursor where it began.
-DeleteSelection { buffer } =>
+DeleteSelection { buffer ∈ Buffer } =>
     send Selection { buffer = buffer } to this get picked
     if picked.empty, return Edited { buffer = buffer + { anchor = null }, changed = false }
     start = picked.start
@@ -181,23 +195,23 @@ DeleteSelection { buffer } =>
 
 | `text` put in at the cursor, over the selection — its line breaks kept
 | (a paste).
-InsertText { buffer, text } =>
+InsertText { buffer ∈ Buffer, text ∈ String } =>
     send DeleteSelection { buffer = buffer } to this get cleared
     current = cleared.buffer
     send Split { value = text, separator = "\n" } to texts get parts
-    pieces = parts.value
-    send Length { value = pieces } to core get { value as count }
+    pieces = parts.value as Array of String
+    send Length { value = pieces } to this get { value as count }
     line = current.lines[current.row]
     head = line[0, current.col)
     tail = line[current.col, length)
     if count = 1
-        send Length { value = text } to core get { value as added }
+        send Length { value = text } to this get { value as added }
         lines = current.lines[0, current.row) + [head + text + tail] + current.lines(current.row, length)
         return Edited { buffer = current + { lines = lines, col = current.col + added, want = current.col + added }, changed = true }
     middle = []
     if count > 2, middle = pieces[1, count - 1)
     last_piece = pieces[count - 1]
-    send Length { value = last_piece } to core get { value as last_size }
+    send Length { value = last_piece } to this get { value as last_size }
     lines = current.lines[0, current.row) + [head + pieces[0]] + middle + [last_piece + tail] + current.lines(current.row, length)
     return Edited { buffer = current + { lines = lines, row = current.row + count - 1, col = last_size, want = last_size }, changed = true }
 
@@ -205,8 +219,8 @@ InsertText { buffer, text } =>
 | move. Answers `Edited { buffer, changed }`. Shift and a move key select
 | (from `anchor`); typing, Enter, Backspace and Delete take the selection
 | out first; any other key lets it go. Ctrl+A selects everything.
-Edit { buffer, name, text, page } =>
-    send Length { value = buffer.lines } to core get { value as count }
+Edit { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number } =>
+    send Length { value = buffer.lines } to this get { value as count }
     if name = "alt+up" or name = "alt+down"
         step = 1
         if name = "alt+up", step = -1
@@ -219,7 +233,7 @@ Edit { buffer, name, text, page } =>
         send CopyLines { buffer = buffer, down = name = "ctrl+shift+alt+down" } to this get copied
         return copied
     if name = "ctrl+a"
-        send Length { value = buffer.lines[count - 1] } to core get { value as last }
+        send Length { value = buffer.lines[count - 1] } to this get { value as last }
         return Edited { buffer = buffer + { anchor = { row = 0, col = 0 }, row = count - 1, col = last, want = last }, changed = false }
     base_key = ""
     if name[0, 6) = "shift+", base_key = name[6, length)
@@ -255,14 +269,14 @@ Edit { buffer, name, text, page } =>
     return plain
 
 | One key, no selection involved.
-EditPlain { buffer, name, text, page } =>
+EditPlain { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number } =>
     lines = buffer.lines
     row = buffer.row
     col = buffer.col
     want = buffer.want
     line = lines[row]
-    send Length { value = line } to core get { value as size }
-    send Length { value = lines } to core get { value as count }
+    send Length { value = line } to this get { value as size }
+    send Length { value = lines } to this get { value as count }
 
     | Typing. The closer typed where it already is steps over it; a
     | bracket or quote closes itself before a space, a closer or the end
@@ -280,7 +294,7 @@ EditPlain { buffer, name, text, page } =>
                 line = line[0, col) + text + closer + line[col, length)
                 lines = lines[0, row) + [line] + lines(row, length)
                 return Edited { buffer = buffer + { lines = lines, col = col + 1, want = col + 1 }, changed = true }
-        send Length { value = text } to core get { value as typed }
+        send Length { value = text } to this get { value as typed }
         line = line[0, col) + text + line[col, length)
         lines = lines[0, row) + [line] + lines(row, length)
         return Edited { buffer = buffer + { lines = lines, col = col + typed, want = col + typed }, changed = true }
@@ -289,7 +303,7 @@ EditPlain { buffer, name, text, page } =>
         send Indent { line = line[0, col) } to this get indent
         pad = indent.spaces
         if indent.opens, pad = pad + "    "
-        send Length { value = pad } to core get { value as padded }
+        send Length { value = pad } to this get { value as padded }
         send Trim { value = line[col, length) } to texts get rest_trim
         rest = line[col, length)
         if rest_trim.value = "", rest = ""
@@ -323,7 +337,7 @@ EditPlain { buffer, name, text, page } =>
         if col = 0
             if row = 0, return Edited { buffer = buffer, changed = false }
             above = lines[row - 1]
-            send Length { value = above } to core get { value as joined_at }
+            send Length { value = above } to this get { value as joined_at }
             lines = lines[0, row - 1) + [above + line] + lines(row, length)
             return Edited { buffer = buffer + { lines = lines, row = row - 1, col = joined_at, want = joined_at }, changed = true }
         send WordMove { line = line, col = col, step = -1 } to this get back_to
@@ -361,7 +375,7 @@ EditPlain { buffer, name, text, page } =>
             return Edited { buffer = buffer + { lines = lines, col = col - take, want = col - take }, changed = true }
         if row > 0
             above = lines[row - 1]
-            send Length { value = above } to core get { value as joined_at }
+            send Length { value = above } to this get { value as joined_at }
             lines = lines[0, row - 1) + [above + line] + lines(row, length)
             return Edited { buffer = buffer + { lines = lines, row = row - 1, col = joined_at, want = joined_at }, changed = true }
         return Edited { buffer = buffer, changed = false }
@@ -381,7 +395,7 @@ EditPlain { buffer, name, text, page } =>
         if col > 0, col = col - 1
         if col = buffer.col and row > 0
             row = row - 1
-            send Length { value = lines[row] } to core get { value as above }
+            send Length { value = lines[row] } to this get { value as above }
             col = above
         return Edited { buffer = buffer + { row = row, col = col, want = col }, changed = false }
 
@@ -405,14 +419,14 @@ EditPlain { buffer, name, text, page } =>
         return Edited { buffer = buffer + { row = 0, col = 0, want = 0 }, changed = false }
 
     if name = "ctrl+end"
-        send Length { value = lines[count - 1] } to core get { value as last }
+        send Length { value = lines[count - 1] } to this get { value as last }
         return Edited { buffer = buffer + { row = count - 1, col = last, want = last }, changed = false }
 
     if name = "ctrl+left" or name = "ctrl+right"
         step = 1
         if name = "ctrl+left", step = -1
         if name = "ctrl+left" and col = 0 and row > 0
-            send Length { value = lines[row - 1] } to core get { value as above }
+            send Length { value = lines[row - 1] } to this get { value as above }
             return Edited { buffer = buffer + { row = row - 1, col = above, want = above }, changed = false }
         if name = "ctrl+right" and col = size and row < count - 1
             return Edited { buffer = buffer + { row = row + 1, col = 0, want = 0 }, changed = false }
@@ -429,7 +443,7 @@ EditPlain { buffer, name, text, page } =>
         if row < top, row = top
         if page > 0 and row > top + page - 1, row = top + page - 1
         if row = buffer.row, return Edited { buffer = buffer + { top = top }, changed = false }
-        send Length { value = lines[row] } to core get { value as there }
+        send Length { value = lines[row] } to this get { value as there }
         col = want
         if col > there, col = there
         return Edited { buffer = buffer + { top = top, row = row, col = col }, changed = false }
@@ -444,9 +458,9 @@ EditPlain { buffer, name, text, page } =>
         if target < 0
             return Edited { buffer = buffer + { row = 0, col = 0 }, changed = false }
         if target > count - 1
-            send Length { value = lines[count - 1] } to core get { value as last }
+            send Length { value = lines[count - 1] } to this get { value as last }
             return Edited { buffer = buffer + { row = count - 1, col = last }, changed = false }
-        send Length { value = lines[target] } to core get { value as there }
+        send Length { value = lines[target] } to this get { value as there }
         col = want
         if col > there, col = there
         return Edited { buffer = buffer + { row = target, col = col }, changed = false }
@@ -455,7 +469,7 @@ EditPlain { buffer, name, text, page } =>
 
 | The rows a line command works on: the selection's (one that ends at the
 | start of a line leaves that line out), else the cursor's.
-LineSpanOf { buffer } =>
+LineSpanOf { buffer ∈ Buffer } =>
     send Selection { buffer = buffer } to this get picked
     first = buffer.row
     last = buffer.row
@@ -467,12 +481,12 @@ LineSpanOf { buffer } =>
 
 | Alt+↑ / Alt+↓: the line, or the selected lines, a line up (`step` -1) or
 | down (1), the cursor and the selection going with them.
-MoveLines { buffer, step } =>
+MoveLines { buffer ∈ Buffer, step ∈ Number } =>
     send LineSpanOf { buffer = buffer } to this get span
     first = span.first
     last = span.last
     lines = buffer.lines
-    send Length { value = lines } to core get { value as count }
+    send Length { value = lines } to this get { value as count }
     if step < 0 and first = 0, return Edited { buffer = buffer, changed = false }
     if step > 0 and last = count - 1, return Edited { buffer = buffer, changed = false }
     block = lines[first, last + 1)
@@ -485,7 +499,7 @@ MoveLines { buffer, step } =>
 | Ctrl+Shift+Alt+↑ / ↓: the line, or the selected lines, copied above or
 | below; the cursor (and selection) go to the copy below, or stay — on the
 | copy above.
-CopyLines { buffer, down } =>
+CopyLines { buffer ∈ Buffer, down ∈ Boolean } =>
     send LineSpanOf { buffer = buffer } to this get span
     lines = buffer.lines
     block = lines[span.first, span.last + 1)
@@ -497,14 +511,14 @@ CopyLines { buffer, down } =>
     return Edited { buffer = moved, changed = true }
 
 | The comment mark for `path`'s language, "" when it has none known.
-CommentMark { path } =>
+CommentMark { path ∈ String ∪ Null } =>
     if path = null, return Mark { text = "" }
     send Split { value = path, separator = "/" } to texts get parts
-    name = parts.value[length - 1]
-    send Split { value = name, separator = "." } to texts get dotted
-    send Length { value = dotted.value } to core get { value as pieces }
-    kind = name
-    if pieces > 1, kind = dotted.value[pieces - 1]
+    folders = parts.value as Array of String
+    send Split { value = folders[length - 1], separator = "." } to texts get dotted
+    | The part after the last dot, or the whole name when it has none.
+    pieces = dotted.value as Array of String
+    kind = pieces[length - 1]
     mark = comment_marks[kind]
     if mark = null, return Mark { text = "" }
     return Mark { text = mark }
@@ -512,11 +526,11 @@ CommentMark { path } =>
 | Ctrl+/: the lines (LineSpanOf) commented out with the language's mark at
 | the least indentation among them — or, when every one with text is a
 | comment already, back in. Blank lines are left as they are.
-ToggleComment { buffer } =>
+ToggleComment { buffer ∈ Buffer } =>
     send CommentMark { path = buffer.path } to this get mark
     if mark.text = "", return Edited { buffer = buffer, changed = false }
     token = mark.text
-    send Length { value = token } to core get { value as token_size }
+    send Length { value = token } to this get { value as token_size }
     send LineSpanOf { buffer = buffer } to this get span
     lines = buffer.lines
     least = -1
@@ -526,9 +540,10 @@ ToggleComment { buffer } =>
         if r > span.last, break
         send Indent { line = lines[r] } to this get indent
         send Trim { value = lines[r] } to texts get trimmed
-        if trimmed.value ≠ ""
+        bare = trimmed.value as String
+        if bare ≠ ""
             if least < 0 or indent.width < least, least = indent.width
-            if trimmed.value[0, token_size) ≠ token, all_marked = false
+            if bare[0, token_size) ≠ token, all_marked = false
         r += 1
     if least < 0, return Edited { buffer = buffer, changed = false }
     row = buffer.row
@@ -573,10 +588,10 @@ ToggleComment { buffer } =>
 | Ctrl+D: nothing selected — the word at the cursor; something selected on
 | one line — the next place with the same text gets a cursor and is
 | selected, the newest the cursor the screen follows; round past the end.
-SelectNext { buffer } =>
+SelectNext { buffer ∈ Buffer } =>
     send Selection { buffer = buffer } to this get picked
     lines = buffer.lines
-    send Length { value = lines } to core get { value as count }
+    send Length { value = lines } to this get { value as count }
     if picked.empty
         line = lines[buffer.row]
         a = buffer.col
@@ -591,7 +606,7 @@ SelectNext { buffer } =>
         return Edited { buffer = buffer + { anchor = { row = buffer.row, col = a }, col = b, want = b }, changed = false }
     if picked.start.row ≠ picked.stop.row, return Edited { buffer = buffer, changed = false }
     send SelectedText { buffer = buffer } to this get needle
-    send Length { value = needle.text } to core get { value as size }
+    send Length { value = needle.text } to this get { value as size }
     extras = buffer.extra
     if extras = null, extras = []
     taken = { "$picked.start.row:$picked.start.col" = true }
@@ -619,7 +634,7 @@ SelectNext { buffer } =>
 | Shift+Alt+↑ / ↓: a cursor on the line above the
 | highest one (below the lowest), in the column it would like; it is the
 | one the screen follows, the others extra.
-CursorBeside { buffer, down } =>
+CursorBeside { buffer ∈ Buffer, down ∈ Boolean } =>
     extras = buffer.extra
     if extras = null, extras = []
     edge = buffer.row
@@ -628,9 +643,9 @@ CursorBeside { buffer, down } =>
         if not down and one.row < edge, edge = one.row
     target = edge - 1
     if down, target = edge + 1
-    send Length { value = buffer.lines } to core get { value as count }
+    send Length { value = buffer.lines } to this get { value as count }
     if target < 0 or target ≥ count, return Edited { buffer = buffer, changed = false }
-    send Length { value = buffer.lines[target] } to core get { value as there }
+    send Length { value = buffer.lines[target] } to this get { value as there }
     col = buffer.want
     if col = null, col = buffer.col
     if col > there, col = there
@@ -638,7 +653,7 @@ CursorBeside { buffer, down } =>
     return Edited { buffer = buffer + { row = target, col = col, want = buffer.want, anchor = null, extra = kept }, changed = false }
 
 | `cursors` latest first (row, then column).
-LatestFirst { cursors } =>
+LatestFirst { cursors ∈ Array of { row ∈ Number, col ∈ Number, want ∈ Number ∪ Null, anchor ∈ Cell ∪ Null, first ∈ Boolean, … } } =>
     out = []
     loop c over cursors
         placed = []
@@ -656,7 +671,7 @@ LatestFirst { cursors } =>
 | latest first, so an edit never moves a cursor not yet seen; the ones
 | seen are moved by what each edit did to the text before them. Cursors
 | that end in the same place become one. Escape leaves only the first.
-EditAll { buffer, name, text, page } =>
+EditAll { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number } =>
     if name = "ctrl+d"
         send SelectNext { buffer = buffer } to this get added
         return added
@@ -676,7 +691,7 @@ EditAll { buffer, name, text, page } =>
     changed = false
     done = []
     loop c over ordered.cursors
-        send Length { value = lines } to core get { value as before_count }
+        send Length { value = lines } to this get { value as before_count }
         send Edit { buffer = buffer + { lines = lines, row = c.row, col = c.col, want = c.want, anchor = c.anchor, extra = null }, name = name, text = text, page = page } to this get one
         after = one.buffer
         | Where this edit ends in the old text: the later of cursor and anchor.
@@ -684,7 +699,7 @@ EditAll { buffer, name, text, page } =>
         if c.anchor ≠ null and (c.anchor.row > c.row or (c.anchor.row = c.row and c.anchor.col > c.col)), ref = c.anchor
         if one.changed
             changed = true
-            send Length { value = after.lines } to core get { value as after_count }
+            send Length { value = after.lines } to this get { value as after_count }
             delta = after_count - before_count
             moved = []
             loop p over done
@@ -713,7 +728,7 @@ EditAll { buffer, name, text, page } =>
 | `place` after an edit that ended at `ref` in the old text and left its
 | cursor at `landed`, `delta` lines more: on ref's row, it keeps its distance
 | from the cursor; below, it moves by delta; above, it stays.
-ShiftPlace { place, ref, landed, delta } =>
+ShiftPlace { place ∈ Cell, ref ∈ Cell, landed ∈ Cell, delta ∈ Number } =>
     if place.row = ref.row, return Place { row = landed.row, col = place.col - ref.col + landed.col }
     if place.row > ref.row, return Place { row = place.row + delta, col = place.col }
     return Place { row = place.row, col = place.col }

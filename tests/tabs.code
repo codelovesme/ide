@@ -2,7 +2,16 @@
 | is made where there is none, closing the last tab of a group closes it,
 | moving a tab carries it to another slot, and any kind of view is a tab.
 
+link "../src/length.gene.code"
 link "../src/tabs.gene.code"
+
+| The organelles that know how long things are, linked the way the ide does.
+Open { path ∈ String } =>
+    link path as at
+    return Opened { at = at }
+send Open { path = "organelles/strings.so" } to this get strings_lib
+send Open { path = "organelles/arrays.so" } to this get arrays_lib
+send LengthUses { strings = strings_lib.at, arrays = arrays_lib.at } to this
 
 a = { kind = "file", path = "a.code", store = "workspace", dirty = false }
 b = { kind = "file", path = "b.code", store = "workspace", dirty = true }
@@ -29,7 +38,7 @@ assert found = { _class = "Place", group = 0, tab = 0 }
 send OpenIn { groups = again.groups, slot = "b", buffer = shell } to this get with_shell
 assert with_shell.groups[2] = { slot = "b", tabs = [shell], active = 0 }
 send MoveTab { groups = with_shell.groups, current = 2, into = "c" } to this get moved
-send Length { value = moved.groups } to core get { value as after_move }
+send Length { value = moved.groups } to this get { value as after_move }
 assert after_move = 2
 assert moved.groups[1] = { slot = "c", tabs = [a, shell, b], active = 1 }
 assert moved.current = 1

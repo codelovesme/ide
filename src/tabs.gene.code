@@ -17,14 +17,17 @@
 | tab: a file by where it is, `Explorer` in `view`, `Terminal 2` in
 | `terminal`.
 
+type View = { kind ∈ String, path ∈ String, store ∈ String, id ∈ Number ∪ Null, dirty ∈ Boolean ∪ Null, … }
+type Group = { slot ∈ String, tabs ∈ Array of View, active ∈ Number, … }
+
 | The view group `current` shows, or null when there is none.
-Active { groups, current } =>
+Active { groups ∈ Array of Group, current ∈ Number } =>
     group = groups[current]
     if group = null, return ActiveTab { buffer = null }
     return ActiveTab { buffer = group.tabs[group.active] }
 
 | `groups` with the tab `current` shows replaced by `buffer`.
-PutActive { groups, current, buffer } =>
+PutActive { groups ∈ Array of Group, current ∈ Number, buffer ∈ View } =>
     group = groups[current]
     if group = null, return Groups { groups = groups, current = current }
     at = group.active
@@ -33,20 +36,20 @@ PutActive { groups, current, buffer } =>
     return Groups { groups = groups[0, current) + [changed] + groups(current, length), current = current }
 
 | The index of the group in `slot`, or -1.
-GroupAt { groups, slot } =>
+GroupAt { groups ∈ Array of Group, slot ∈ String } =>
     loop i, group over groups
         if group.slot = slot, return Found { index = i }
     return Found { index = -1 }
 
 | Where a view (`path` in `store`) is open: the group and the tab, or -1s.
-FindView { groups, path, store } =>
+FindView { groups ∈ Array of Group, path ∈ String, store ∈ String } =>
     loop gi, group over groups
         loop ti, tab over group.tabs
             if tab.path = path and tab.store = store, return Place { group = gi, tab = ti }
     return Place { group = -1, tab = -1 }
 
 | Where `path` (in `store`) is open in group `current`: its index, or -1.
-FindTab { groups, current, path, store } =>
+FindTab { groups ∈ Array of Group, current ∈ Number, path ∈ String, store ∈ String } =>
     group = groups[current]
     if group = null, return Found { index = -1 }
     loop i, tab over group.tabs
@@ -56,10 +59,10 @@ FindTab { groups, current, path, store } =>
 | `buffer` shown in the group in `slot` — its own tab if it is open there,
 | else a new tab after the active one — and that group focused. With no
 | group in `slot` yet, one is made there.
-OpenIn { groups, slot, buffer } =>
+OpenIn { groups ∈ Array of Group, slot ∈ String, buffer ∈ View } =>
     send GroupAt { groups = groups, slot = slot } to this get at
     if at.index < 0
-        send Length { value = groups } to core get { value as count }
+        send Length { value = groups } to this get { value as count }
         return Groups { groups = groups + [{ slot = slot, tabs = [buffer], active = 0 }], current = count }
     send FindTab { groups = groups, current = at.index, path = buffer.path, store = buffer.store } to this get found
     group = groups[at.index]
@@ -70,10 +73,10 @@ OpenIn { groups, slot, buffer } =>
     return Groups { groups = groups[0, at.index) + [changed] + groups(at.index, length), current = at.index }
 
 | The tab `step` (1 or -1) from the active one in group `current`, round.
-StepTab { groups, current, step } =>
+StepTab { groups ∈ Array of Group, current ∈ Number, step ∈ Number } =>
     group = groups[current]
     if group = null, return Groups { groups = groups, current = current }
-    send Length { value = group.tabs } to core get { value as count }
+    send Length { value = group.tabs } to this get { value as count }
     at = group.active + step
     if at < 0, at = count - 1
     if at ≥ count, at = 0
@@ -82,18 +85,18 @@ StepTab { groups, current, step } =>
 
 | Which group has the focus once the one at `gone` has closed: the center's
 | if there is one, else the first.
-Refocus { groups } =>
+Refocus { groups ∈ Array of Group } =>
     send GroupAt { groups = groups, slot = "c" } to this get center
     if center.index ≥ 0, return Found { index = center.index }
     return Found { index = 0 }
 
 | The active tab of group `current` closed. A group left with no tabs goes.
-CloseTab { groups, current } =>
+CloseTab { groups ∈ Array of Group, current ∈ Number } =>
     group = groups[current]
     if group = null, return Groups { groups = groups, current = current }
     at = group.active
     tabs = group.tabs[0, at) + group.tabs(at, length)
-    send Length { value = tabs } to core get { value as left }
+    send Length { value = tabs } to this get { value as left }
     if left = 0
         rest = groups[0, current) + groups(current, length)
         send Refocus { groups = rest } to this get next
@@ -104,11 +107,11 @@ CloseTab { groups, current } =>
 
 | The tab at (`group`, `tab`) closed, wherever it is — a terminal whose
 | shell ended, the explorer hidden. The focus stays where it was when it can.
-CloseAt { groups, current, group, tab } =>
+CloseAt { groups ∈ Array of Group, current ∈ Number, group ∈ Number, tab ∈ Number } =>
     held = groups[group]
     if held = null, return Groups { groups = groups, current = current }
     tabs = held.tabs[0, tab) + held.tabs(tab, length)
-    send Length { value = tabs } to core get { value as left }
+    send Length { value = tabs } to this get { value as left }
     if left = 0
         rest = groups[0, group) + groups(group, length)
         focus_on = current
@@ -125,7 +128,7 @@ CloseAt { groups, current, group, tab } =>
 
 | The active tab of group `current` moved to the group in `into` (made if
 | there is none), which takes the focus. Its old group goes if left empty.
-MoveTab { groups, current, into } =>
+MoveTab { groups ∈ Array of Group, current ∈ Number, into ∈ String } =>
     group = groups[current]
     if group = null or group.slot = into, return Groups { groups = groups, current = current }
     moving = group.tabs[group.active]
@@ -135,7 +138,7 @@ MoveTab { groups, current, into } =>
 
 | Split Editor: `buffer` opened again in the group on the right — or in
 | the center, when the right is where it already is.
-SplitGroups { groups, current, buffer } =>
+SplitGroups { groups ∈ Array of Group, current ∈ Number, buffer ∈ View } =>
     group = groups[current]
     if group = null, return Groups { groups = groups, current = current }
     target = "r"
@@ -145,18 +148,18 @@ SplitGroups { groups, current, buffer } =>
 
 | The files with unsaved changes, over every group: how many, and the
 | first one's path.
-Unsaved { groups } =>
+Unsaved { groups ∈ Array of Group } =>
     count = 0
     first = ""
     loop group over groups
         loop tab over group.tabs
-            if tab.kind = "file" and tab.dirty
+            if tab.kind = "file" and tab.dirty = true
                 if count = 0, first = tab.path
                 count += 1
     return UnsavedFiles { count = count, first = first }
 
 | Every terminal open, over every group: their ids.
-Terminals { groups } =>
+Terminals { groups ∈ Array of Group } =>
     ids = []
     loop group over groups
         loop tab over group.tabs

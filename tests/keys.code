@@ -3,12 +3,15 @@
 | shown.
 
 link "../src/keys.gene.code"
+link "../src/length.gene.code"
 
-Open { path } =>
+Open { path ∈ String } =>
     link path as at
     return Opened { at = at }
 send Open { path = "organelles/json.so" } to this get json_lib
 send Open { path = "organelles/strings.so" } to this get strings_lib
+send Open { path = "organelles/arrays.so" } to this get arrays_lib
+send LengthUses { strings = strings_lib.at, arrays = arrays_lib.at } to this
 send KeysUses { json = json_lib.at, strings = strings_lib.at } to this
 
 | The defaults.

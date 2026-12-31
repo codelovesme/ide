@@ -58,6 +58,5 @@ assert panel.panes[1] = { id = "panel", slot = "b", x = 0, y = 25, width = 120, 
 
 | Two panes asking for one slot: the first has it.
 send Layout { width = 120, height = 40, panes = [{ id = "a", slot = "c" }, { id = "b", slot = "c" }] } to this get clash
-send Length { value = clash.panes } to core get { value as placed }
-assert placed = 1
+assert clash.panes[1] = null
 assert clash.panes[0].id = "a"

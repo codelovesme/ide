@@ -2,12 +2,15 @@
 | backspace through indentation, joining lines, and the cursor moves.
 
 link "../src/editor.gene.code"
+link "../src/length.gene.code"
 
 | The strings organelle, linked the way the ide links it.
-Open { path } =>
+Open { path ∈ String } =>
     link path as at
     return Opened { at = at }
 send Open { path = "organelles/strings.so" } to this get strings_lib
+send Open { path = "organelles/arrays.so" } to this get arrays_lib
+send LengthUses { strings = strings_lib.at, arrays = arrays_lib.at } to this
 send EditorUses { texts = strings_lib.at } to this
 
 b = { lines = ["Hello { who } =>", ""], row = 0, col = 16, want = 16, path = "x.code" }
@@ -159,7 +162,7 @@ assert pick2.buffer.anchor = { row = 0, col = 8 } and pick2.buffer.col = 11
 assert pick2.buffer.extra = [{ row = 0, col = 3, want = 3, anchor = { row = 0, col = 0 } }]
 send EditAll { buffer = pick2.buffer, name = "ctrl+d", text = "", page = 10 } to this get pick3
 assert pick3.buffer.row = 1 and pick3.buffer.anchor = { row = 1, col = 0 }
-send Length { value = pick3.buffer.extra } to core get { value as extras }
+send Length { value = pick3.buffer.extra } to this get { value as extras }
 assert extras = 2
 send EditAll { buffer = pick3.buffer, name = "x", text = "x", page = 10 } to this get typed_all
 assert typed_all.changed and typed_all.buffer.lines = ["x bar x", "x"]

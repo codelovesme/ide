@@ -256,6 +256,7 @@ Enter, Ctrl+I is Tab, Ctrl+M is Enter.)
 | `editor` | what a key does to a buffer |
 | `render` | the whole screen from the state, as `tty` overlays |
 | `settings` | settings.json read and checked, and written back |
+| `length` | how long a text or a list is |
 | `tabs` | what is open where: groups in slots, their tabs (files, the explorer, terminals) |
 
 Everything but `ide` is pure: a particle in, a particle out. State lives in

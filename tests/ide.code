@@ -7,6 +7,7 @@ link "../src/editor.gene.code"
 link "../src/ide.gene.code"
 link "../src/keys.gene.code"
 link "../src/layout.gene.code"
+link "../src/length.gene.code"
 link "../src/menu.gene.code"
 link "../src/render.gene.code"
 link "../src/settings.gene.code"
@@ -14,14 +15,14 @@ link "../src/tabs.gene.code"
 link "../src/tree.gene.code"
 
 | A frame, the way Render makes one.
-Framed {} =>
+Framed =>
     send State to this get state
     send Placement { state = state } to this get placement
     send Frame { state = state, placement = placement, screens = {} } to this get screen
     return screen
 
 | The texts of every overlay on screen row `row`, left to right as drawn.
-RowTexts { screen, row } =>
+RowTexts { screen ∈ { overlays ∈ Array of { row ∈ Number, col ∈ Number, spans ∈ Array of { text ∈ String, … }, … }, … }, row ∈ Number } =>
     texts = []
     loop o over screen.overlays
         if o.row = row
@@ -30,9 +31,9 @@ RowTexts { screen, row } =>
     return Texts { texts = texts }
 
 | Whether `part` is somewhere in `text`.
-Contains { text, part } =>
-    send Length { value = text } to core get { value as size }
-    send Length { value = part } to core get { value as want }
+Contains { text ∈ String, part ∈ String } =>
+    send Length { value = text } to this get { value as size }
+    send Length { value = part } to this get { value as want }
     i = 0
     loop
         if i + want > size, break
@@ -42,7 +43,7 @@ Contains { text, part } =>
 
 | How many rows of the frame are a wrapped line going on: a line-number
 | cell with no number.
-ContinuedRows {} =>
+ContinuedRows =>
     send Framed to this get frame
     n = 0
     loop o over frame.overlays
@@ -51,26 +52,26 @@ ContinuedRows {} =>
 
 | Where `part` is on screen in a frame: the row and column of its first
 | character, the first time it is found (spans laid out left to right).
-ScreenSpot { part } =>
+ScreenSpot { part ∈ String } =>
     send Framed to this get frame
     loop o over frame.overlays
         x = o.col
         loop span over o.spans
             send IndexIn { text = span.text, part = part, from = 0 } to this get at
             if at.value ≥ 0, return Spot { row = o.row, col = x + at.value }
-            send Length { value = span.text } to core get { value as size }
+            send Length { value = span.text } to this get { value as size }
             if span.width ≠ null, size = span.width
             x = x + size
     return Spot { row = -1, col = -1 }
 
 | A mouse event, as the tty pushes it.
-Click { row, col, kind, clicks, alt, shift } =>
+Click { row ∈ Number, col ∈ Number, kind ∈ String, clicks ∈ Number, alt ∈ Boolean, shift ∈ Boolean } =>
     send HandleMouse { kind = kind, button = "left", row = row, col = col, shift = shift, alt = alt, ctrl = false, clicks = clicks } to this
     return Clicked
 
 | `value` typed, a key a character.
-TypeText { value } =>
-    send Length { value = value } to core get { value as size }
+TypeText { value ∈ String } =>
+    send Length { value = value } to this get { value as size }
     i = 0
     loop
         if i ≥ size, break
@@ -79,7 +80,7 @@ TypeText { value } =>
     return Typed
 
 | The slot each group is in, and the kind of its active tab.
-WhereNow {} =>
+WhereNow =>
     send State to this get state
     out = []
     loop group over state.groups
@@ -89,7 +90,7 @@ WhereNow {} =>
 | The organelles, linked the way the ide links them (tools/organelles.sh
 | lays them out first).
 send UseOrganelles { from = "organelles" } to this get lib
-assert lib is Linked
+assert lib ∈ Linked
 files = lib.fs
 prefs_fs = lib.prefs
 json_lib = lib.json
@@ -109,14 +110,14 @@ assert first_settings.values["terminal.location"] = "r"
 
 | A folder to open: a code file, a folder with a file in it, and .git.
 send Config { base_path = ".test-folder" } to files get made
-root = made.base_path
+root = made.base_path as String
 send RemoveDir { path = "src" } to files
 send WriteFile { path = "hello.code", content = "| hi\nGreet { who } =>\n    return Hi\n" } to files
 send WriteFile { path = "src/notes.md", content = "notes" } to files
 send WriteFile { path = ".git/HEAD", content = "ref" } to files
 
 send OpenFolder { path = root } to this get opened
-assert opened is Opened
+assert opened ∈ Opened
 send ShowExplorer { focused = true } to this
 send State to this get s
 assert s.folder = root
@@ -130,7 +131,7 @@ assert start.groups = ["l:explorer"]
 
 | A folder that is not there is refused, and the one open stays open.
 send OpenFolder { path = root + "/nope" } to this get missing
-assert missing is Failed
+assert missing ∈ Failed
 
 | Enter on a folder opens it; left closes it again.
 send HandleKey { name = "enter", text = "" } to this
@@ -143,6 +144,7 @@ send HandleKey { name = "down", text = "" } to this
 send HandleKey { name = "enter", text = "" } to this
 send State to this get editing
 assert editing.focus = "editor"
+assert editing.file ≠ null
 assert editing.file.path = "hello.code"
 send WhereNow to this get with_file
 assert with_file.groups = ["l:explorer", "c:file"]
@@ -152,9 +154,11 @@ send HandleKey { name = "x", text = "x" } to this
 send HandleKey { name = "y", text = "y" } to this
 send HandleKey { name = "ctrl+z", text = "" } to this
 send State to this get undone
+assert undone.file ≠ null
 assert undone.file.lines[0] = "| hi"
 send HandleKey { name = "ctrl+y", text = "" } to this
 send State to this get redone
+assert redone.file ≠ null
 assert redone.file.lines[0] = "xy| hi"
 
 | Ctrl+B moves the keys to the explorer (it is shown), where the arrows
@@ -168,6 +172,7 @@ assert moved_up.tree_sel = 0
 send HandleKey { name = "f6", text = "" } to this
 send State to this get back
 assert back.focus = "editor"
+assert back.file ≠ null
 assert back.file.row = redone.file.row
 
 | Save.
@@ -198,9 +203,11 @@ send OpenFile { path = "src/notes.md" } to this
 send HandleKey { name = "q", text = "q" } to this
 send HandleKey { name = "shift+tab", text = "" } to this
 send State to this get first_tab
+assert first_tab.file ≠ null
 assert first_tab.file.path = "hello.code"
 send HandleKey { name = "ctrl+tab", text = "" } to this
 send State to this get second_tab
+assert second_tab.file ≠ null
 assert second_tab.file.lines[0] = "qnotes"
 send Framed to this get tabbed
 send RowTexts { screen = tabbed, row = 1 } to this get tab_strip
@@ -211,19 +218,21 @@ assert tab_strip.texts = [" Explorer ", "│", " hello.code ", " notes.md ● "]
 send HandleKey { name = "ctrl+k", text = "" } to this
 send HandleKey { name = "m", text = "m" } to this
 send State to this get asking_where
+assert asking_where.prompt ≠ null
 assert asking_where.prompt.kind = "move"
 send HandleKey { name = "r", text = "r" } to this
 send HandleKey { name = "enter", text = "" } to this
 send WhereNow to this get moved_right
 assert moved_right.groups = ["l:explorer", "c:file", "r:file"]
 send State to this get after_move
+assert after_move.file ≠ null
 assert after_move.file.path = "src/notes.md"
 send HandleKey { name = "ctrl+b", text = "" } to this
 send Run { command = "view.moveTab.c" } to this
 send WhereNow to this get explorer_center
 assert explorer_center.groups = ["c:explorer", "r:file"]
 send State to this get as_tab
-send Length { value = as_tab.groups[0].tabs } to core get { value as center_tabs }
+send Length { value = as_tab.groups[0].tabs } to this get { value as center_tabs }
 assert center_tabs = 2
 assert as_tab.focus = "tree"
 | And back to the left.
@@ -232,7 +241,7 @@ send WhereNow to this get explorer_left
 assert explorer_left.groups = ["c:file", "r:file", "l:explorer"]
 | A place that is not one is refused.
 send MoveCurrent { into = "middle" } to this get nowhere
-assert nowhere is Failed
+assert nowhere ∈ Failed
 
 | Resizing: with the explorer focused, Ctrl+K → widens the left.
 send HandleKey { name = "ctrl+k", text = "" } to this
@@ -250,7 +259,8 @@ send WhereNow to this get hidden
 assert hidden.groups = ["c:file", "r:file"]
 send ReadFile { path = "settings.json" } to prefs_fs get stored
 send Parse { text = stored.content } to json_lib get stored_values
-assert stored_values.value["workbench.sideBar.visible"] = false
+stored_settings = stored_values.value as Object
+assert stored_settings["workbench.sideBar.visible"] = false
 send HandleKey { name = "ctrl+b", text = "" } to this
 send WhereNow to this get shown_again
 assert shown_again.groups = ["c:file", "r:file", "l:explorer"]
@@ -277,7 +287,7 @@ send State to this get in_terminal
 assert in_terminal.focus = "terminal"
 | Push-to-talk belongs to the terminal; it must not hide the pane.
 send HandleKey { name = "ctrl+space", text = "" } to this get voice_press
-assert voice_press is Typed
+assert voice_press ∈ Typed
 send State to this get after_voice_press
 assert after_voice_press.focus = "terminal"
 send KeyReleased { name = "space" } to this
@@ -327,6 +337,8 @@ send WhereNow to this get files_away
 assert files_away.groups = ["l:explorer", "b:terminal"]
 send HandleKey { name = "ctrl+e", text = "" } to this
 send State to this get files_back
+assert edited_before ≠ null
+assert files_back.file ≠ null
 assert files_back.focus = "editor" and files_back.file.path = edited_before.path and files_back.file.lines = edited_before.lines
 send WhereNow to this get files_back_where
 assert files_back_where.groups = ["l:explorer", "b:terminal", "c:file", "r:file"]
@@ -345,6 +357,7 @@ send Close { id = terminal_id } to shells
 send FocusSlot { slot = "r" } to this
 send HandleKey { name = "ctrl+w", text = "" } to this
 send State to this get asked
+assert asked.prompt ≠ null
 assert asked.prompt.kind = "close"
 send HandleKey { name = "n", text = "n" } to this
 send WhereNow to this get right_closed
@@ -355,6 +368,7 @@ send FocusSlot { slot = "c" } to this
 send HandleKey { name = "z", text = "z" } to this
 send HandleKey { name = "ctrl+q", text = "" } to this
 send State to this get quitting
+assert quitting.prompt ≠ null
 assert quitting.prompt.label = "Save changes to hello.code before exit? (y / n / Escape) "
 send HandleKey { name = "escape", text = "" } to this
 send HandleKey { name = "ctrl+z", text = "" } to this
@@ -363,6 +377,7 @@ send HandleKey { name = "ctrl+z", text = "" } to this
 send HandleKey { name = "ctrl+k", text = "" } to this
 send HandleKey { name = "ctrl+s", text = "" } to this
 send State to this get help
+assert help.file ≠ null
 assert help.file.readonly
 assert help.file.lines[0] = "Keyboard Shortcuts"
 send HandleKey { name = "q", text = "q" } to this
@@ -374,6 +389,7 @@ send HandleKey { name = "ctrl+w", text = "" } to this
 send HandleKey { name = "ctrl+k", text = "" } to this
 send HandleKey { name = "ctrl+o", text = "" } to this
 send State to this get asking
+assert asking.prompt ≠ null
 assert asking.prompt.text = root + "/"
 send HandleKey { name = "escape", text = "" } to this
 
@@ -384,22 +400,26 @@ send RowTexts { screen = bar, row = 0 } to this get bar_texts
 assert bar_texts.texts[1] = " File " and bar_texts.texts[3] = " Settings " and bar_texts.texts[4] = " Help "
 send HandleKey { name = "alt+s", text = "" } to this
 send State to this get settings_menu
+assert settings_menu.menu ≠ null
 assert settings_menu.menu.index = 2
 send HandleKey { name = "right", text = "" } to this
 send HandleKey { name = "right", text = "" } to this
 send State to this get wrapped
+assert wrapped.menu ≠ null
 assert wrapped.menu.index = 0
 send HandleKey { name = "left", text = "" } to this
 send HandleKey { name = "left", text = "" } to this
 send HandleKey { name = "enter", text = "" } to this
 send State to this get from_menu
 assert from_menu.menu = null
+assert from_menu.file ≠ null
 assert from_menu.file.path = "settings.json"
 send HandleKey { name = "ctrl+w", text = "" } to this
 
 | Ctrl+, opens settings.json; saving an edit to it applies it.
 send HandleKey { name = "ctrl+,", text = "" } to this
 send State to this get editing_settings
+assert editing_settings.file ≠ null
 assert editing_settings.file.path = "settings.json"
 send SetLines { lines = ["{", "  \"workbench.layout.left\": 40,", "  \"workbench.sideBar.width\": 99", "}", ""] } to this
 send HandleKey { name = "ctrl+s", text = "" } to this
@@ -420,6 +440,7 @@ assert fell_back.message = "Error: settings.json: using the default for workbenc
 | keybindings.json: an entry's key runs its command once saved.
 send Run { command = "keybindings.open" } to this
 send State to this get bindings_open
+assert bindings_open.file ≠ null
 assert bindings_open.file.path = "keybindings.json"
 send SetLines { lines = ["[", "  { \"key\": \"f9\", \"command\": \"view.explorer\" }", "]"] } to this
 send HandleKey { name = "ctrl+s", text = "" } to this
@@ -434,12 +455,14 @@ send OpenFolder { path = root } to this
 send ShowExplorer { focused = true } to this
 send HandleKey { name = "ctrl+n", text = "" } to this
 send State to this get new_at_root
+assert new_at_root.prompt ≠ null
 assert new_at_root.prompt.kind = "new_file" and new_at_root.prompt.dir = ""
 send TypeText { value = "top.code" } to this
 send HandleKey { name = "enter", text = "" } to this
 send Exists { path = "top.code" } to files get top_made
-assert top_made.is_file
+assert top_made.is_file = true
 send State to this get top_open
+assert top_open.file ≠ null
 assert top_open.file.path = "top.code" and top_open.message = "Created top.code"
 | A folder picked: in it, the folder opened in the explorer, the file selected.
 send ShowExplorer { focused = true } to this
@@ -448,28 +471,32 @@ send State to this get on_src
 assert on_src.tree[on_src.tree_sel].path = "src"
 send HandleKey { name = "ctrl+n", text = "" } to this
 send State to this get new_in_src
+assert new_in_src.prompt ≠ null
 assert new_in_src.prompt.dir = "src" and new_in_src.prompt.label = "New file in src/: "
 send TypeText { value = "b.code" } to this
 send HandleKey { name = "enter", text = "" } to this
 send Exists { path = "src/b.code" } to files get b_made
-assert b_made.is_file
+assert b_made.is_file = true
 send State to this get b_open
+assert b_open.file ≠ null
 assert b_open.file.path = "src/b.code"
 assert b_open.tree[b_open.tree_sel].path = "src/b.code" and b_open.tree[0].open
 | A file picked: in its folder. A trailing / makes a folder.
 send ShowExplorer { focused = true } to this
 send HandleKey { name = "ctrl+n", text = "" } to this
 send State to this get beside_b
+assert beside_b.prompt ≠ null
 assert beside_b.prompt.dir = "src"
 send TypeText { value = "deep/" } to this
 send HandleKey { name = "enter", text = "" } to this
 send Exists { path = "src/deep" } to files get deep_made
-assert deep_made.is_dir
+assert deep_made.is_dir = true
 | The new folder is selected, so the next file goes in it; a name that
 | is taken is refused.
 send ShowExplorer { focused = true } to this
 send HandleKey { name = "ctrl+n", text = "" } to this
 send State to this get in_deep
+assert in_deep.prompt ≠ null
 assert in_deep.prompt.dir = "src/deep"
 send TypeText { value = "c.code" } to this
 send HandleKey { name = "enter", text = "" } to this
@@ -485,6 +512,7 @@ send RemoveDir { path = "src/deep" } to files
 send HideExplorer to this
 send HandleKey { name = "ctrl+n", text = "" } to this
 send State to this get hidden_root
+assert hidden_root.prompt ≠ null
 assert hidden_root.prompt.dir = ""
 send HandleKey { name = "escape", text = "" } to this
 
@@ -501,19 +529,23 @@ send HandleKey { name = "ctrl+end", text = "" } to this
 send OpenFile { path = "hello.code" } to this
 send HandleKey { name = "alt+left", text = "" } to this
 send State to this get went_back
+assert went_back.file ≠ null
 assert went_back.file.path = "long.code" and went_back.file.row = 29
 send HandleKey { name = "alt+left", text = "" } to this
 send State to this get went_back_again
+assert went_back_again.file ≠ null
 assert went_back_again.file.path = "long.code" and went_back_again.file.row = 1
 send HandleKey { name = "alt+right", text = "" } to this
 send HandleKey { name = "alt+right", text = "" } to this
 send State to this get went_forward
+assert went_forward.file ≠ null
 assert went_forward.file.path = "hello.code"
 | Going back, then somewhere new, drops what was ahead.
 send HandleKey { name = "alt+left", text = "" } to this
 send HandleKey { name = "ctrl+home", text = "" } to this
 send HandleKey { name = "alt+right", text = "" } to this
 send State to this get nothing_ahead
+assert nothing_ahead.file ≠ null
 assert nothing_ahead.message = "Nowhere further to go" and nothing_ahead.file.row = 0
 send DeleteFile { path = "long.code" } to files
 
@@ -523,9 +555,11 @@ send DeleteFile { path = "long.code" } to files
 send WriteFile { path = "src/hello_test.code", content = "x" } to files
 send HandleKey { name = "ctrl+p", text = "" } to this
 send State to this get quick
+assert quick.prompt ≠ null
 assert quick.prompt.kind = "quick_open" and quick.prompt.label = "Go to file: "
 send TypeText { value = "hello" } to this
 send State to this get quick_typed
+assert quick_typed.prompt ≠ null
 assert quick_typed.prompt.matches = ["hello.code", "src/hello_test.code"] and quick_typed.prompt.sel = 0
 send Framed to this get quick_frame
 quick_listed = false
@@ -536,19 +570,23 @@ assert quick_listed
 send HandleKey { name = "down", text = "" } to this
 send HandleKey { name = "enter", text = "" } to this
 send State to this get quick_opened
+assert quick_opened.file ≠ null
 assert quick_opened.prompt = null and quick_opened.file.path = "src/hello_test.code" and quick_opened.focus = "editor"
 send HandleKey { name = "ctrl+p", text = "" } to this
 send TypeText { value = "hlc" } to this
 send State to this get quick_spread
+assert quick_spread.prompt ≠ null
 assert quick_spread.prompt.matches = ["hello.code", "src/hello_test.code"]
 send HandleKey { name = "backspace", text = "" } to this
 send HandleKey { name = "backspace", text = "" } to this
 send HandleKey { name = "backspace", text = "" } to this
 send TypeText { value = "notes" } to this
 send State to this get quick_notes
+assert quick_notes.prompt ≠ null
 assert quick_notes.prompt.matches = ["src/notes.md"]
 send HandleKey { name = "escape", text = "" } to this
 send State to this get quick_closed
+assert quick_closed.file ≠ null
 assert quick_closed.prompt = null and quick_closed.file.path = "src/hello_test.code"
 
 | Ctrl+F: as it is typed, the next match from the cursor is selected and
@@ -559,23 +597,34 @@ send OpenFile { path = "find.code" } to this
 send HandleKey { name = "ctrl+f", text = "" } to this
 send TypeText { value = "beta" } to this
 send State to this get found_one
+assert found_one.prompt ≠ null
 assert found_one.prompt.kind = "find" and found_one.prompt.label = "Find (1 of 2): "
+assert found_one.file ≠ null
 assert found_one.file.anchor = { row = 0, col = 6 } and found_one.file.row = 0 and found_one.file.col = 10
 send HandleKey { name = "enter", text = "" } to this
 send State to this get found_two
+assert found_two.file ≠ null
+assert found_two.prompt ≠ null
 assert found_two.prompt.label = "Find (2 of 2): " and found_two.file.anchor = { row = 1, col = 0 } and found_two.file.col = 4
 send HandleKey { name = "enter", text = "" } to this
 send State to this get found_round
+assert found_round.file ≠ null
+assert found_round.prompt ≠ null
 assert found_round.prompt.label = "Find (1 of 2): " and found_round.file.row = 0
 send HandleKey { name = "shift+enter", text = "" } to this
 send State to this get found_back
+assert found_back.file ≠ null
+assert found_back.prompt ≠ null
 assert found_back.prompt.label = "Find (2 of 2): " and found_back.file.row = 1
 send TypeText { value = "x" } to this
 send State to this get found_none
+assert found_none.file ≠ null
+assert found_none.prompt ≠ null
 assert found_none.prompt.label = "Find (no results): " and found_none.file.anchor = null
 send HandleKey { name = "backspace", text = "" } to this
 send HandleKey { name = "escape", text = "" } to this
 send State to this get found_left
+assert found_left.file ≠ null
 assert found_left.prompt = null and found_left.file.row = 1 and found_left.file.anchor = { row = 1, col = 0 }
 | Ctrl+F with no file open says so.
 send ShowExplorer { focused = true } to this
@@ -604,18 +653,22 @@ send HandleKey { name = "ctrl+c", text = "" } to this
 send HandleKey { name = "ctrl+end", text = "" } to this
 send HandleKey { name = "ctrl+v", text = "" } to this
 send State to this get pasted
+assert pasted.file ≠ null
 assert pasted.file.lines = ["alpha beta", "Beta gamma", "alpha", "alpha beta"] and pasted.file.col = 10 and pasted.file.dirty
 send HandleKey { name = "ctrl+z", text = "" } to this
 send State to this get unpasted
+assert unpasted.file ≠ null
 assert unpasted.file.lines = ["alpha beta", "Beta gamma", "alpha", ""]
 send HandleKey { name = "ctrl+home", text = "" } to this
 loop i over [1, 2, 3, 4, 5, 6]
     send HandleKey { name = "shift+right", text = "" } to this
 send HandleKey { name = "ctrl+x", text = "" } to this
 send State to this get cut_out
+assert cut_out.file ≠ null
 assert cut_out.file.lines[0] = "beta" and cut_out.file.col = 0
 send HandleKey { name = "ctrl+z", text = "" } to this
 send State to this get uncut
+assert uncut.file ≠ null
 assert uncut.file.lines[0] = "alpha beta"
 | More than one line: the line breaks are kept.
 send HandleKey { name = "ctrl+home", text = "" } to this
@@ -625,6 +678,7 @@ send HandleKey { name = "ctrl+c", text = "" } to this
 send HandleKey { name = "ctrl+end", text = "" } to this
 send HandleKey { name = "ctrl+v", text = "" } to this
 send State to this get two_pasted
+assert two_pasted.file ≠ null
 assert two_pasted.file.lines = ["alpha beta", "Beta gamma", "alpha", "alpha beta", "Beta gamma"] and two_pasted.file.row = 4
 send HandleKey { name = "ctrl+z", text = "" } to this
 send DeleteFile { path = "find.code" } to files
@@ -635,20 +689,24 @@ send WriteFile { path = "edit.code", content = "alpha beta\nBeta gamma\nf(x)\n" 
 send OpenFile { path = "edit.code" } to this
 send HandleKey { name = "ctrl+g", text = "" } to this
 send State to this get goto_asked
+assert goto_asked.prompt ≠ null
 assert goto_asked.prompt.kind = "goto"
 send TypeText { value = "3" } to this
 send HandleKey { name = "enter", text = "" } to this
 send State to this get gone
+assert gone.file ≠ null
 assert gone.prompt = null and gone.file.row = 2 and gone.file.col = 0
 send HandleKey { name = "ctrl+g", text = "" } to this
 send TypeText { value = "2:6" } to this
 send HandleKey { name = "enter", text = "" } to this
 send State to this get gone_col
+assert gone_col.file ≠ null
 assert gone_col.file.row = 1 and gone_col.file.col = 5
 send HandleKey { name = "ctrl+g", text = "" } to this
 send TypeText { value = "99" } to this
 send HandleKey { name = "enter", text = "" } to this
 send State to this get gone_end
+assert gone_end.file ≠ null
 assert gone_end.file.row = 3
 
 | Ctrl+H: what to find, then what to put instead; Enter replaces every
@@ -657,10 +715,12 @@ send HandleKey { name = "ctrl+h", text = "" } to this
 send TypeText { value = "alpha" } to this
 send HandleKey { name = "enter", text = "" } to this
 send State to this get replacing
+assert replacing.prompt ≠ null
 assert replacing.prompt.kind = "replace_with"
 send TypeText { value = "omega" } to this
 send HandleKey { name = "enter", text = "" } to this
 send State to this get replaced
+assert replaced.file ≠ null
 assert replaced.prompt = null and replaced.message = "Replaced 1" and replaced.file.lines[0] = "omega beta"
 send HandleKey { name = "ctrl+h", text = "" } to this
 send TypeText { value = "beta" } to this
@@ -668,10 +728,12 @@ send HandleKey { name = "enter", text = "" } to this
 send TypeText { value = "b" } to this
 send HandleKey { name = "enter", text = "" } to this
 send State to this get replaced_two
+assert replaced_two.file ≠ null
 assert replaced_two.message = "Replaced 2" and replaced_two.file.lines[0] = "omega b" and replaced_two.file.lines[1] = "b gamma"
 send HandleKey { name = "ctrl+z", text = "" } to this
 send HandleKey { name = "ctrl+z", text = "" } to this
 send State to this get unreplaced
+assert unreplaced.file ≠ null
 assert unreplaced.file.lines[0] = "alpha beta" and unreplaced.file.lines[1] = "Beta gamma"
 
 | Ctrl+D: the word, then the next same text with a cursor of its own,
@@ -681,6 +743,7 @@ send OpenFile { path = "multi.code" } to this
 send HandleKey { name = "ctrl+d", text = "" } to this
 send HandleKey { name = "ctrl+d", text = "" } to this
 send State to this get two_cursors
+assert two_cursors.file ≠ null
 assert two_cursors.file.extra = [{ row = 0, col = 3, want = 3, anchor = { row = 0, col = 0 } }]
 send Framed to this get cursors_frame
 lit_parts = []
@@ -690,9 +753,11 @@ loop o over cursors_frame.overlays
 assert lit_parts = ["foo", "foo"]
 send TypeText { value = "z" } to this
 send State to this get typed_twice
+assert typed_twice.file ≠ null
 assert typed_twice.file.lines[0] = "z bar z"
 send HandleKey { name = "ctrl+z", text = "" } to this
 send State to this get one_again
+assert one_again.file ≠ null
 assert one_again.file.lines[0] = "foo bar foo" and one_again.file.extra = null
 send DeleteFile { path = "multi.code" } to files
 
@@ -739,26 +804,32 @@ assert delta_at.row > 0
 send Click { row = delta_at.row, col = delta_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
 send Click { row = delta_at.row, col = delta_at.col, kind = "release", clicks = 1, alt = false, shift = false } to this
 send State to this get clicked
+assert clicked.file ≠ null
 assert clicked.file.row = 1 and clicked.file.col = 6 and clicked.file.anchor = null and clicked.focus = "editor"
 send ScreenSpot { part = "alpha" } to this get alpha_at
 send Click { row = alpha_at.row, col = alpha_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
 send Click { row = alpha_at.row, col = alpha_at.col + 10, kind = "drag", clicks = 1, alt = false, shift = false } to this
 send Click { row = alpha_at.row, col = alpha_at.col + 10, kind = "release", clicks = 1, alt = false, shift = false } to this
 send State to this get dragged
+assert dragged.file ≠ null
 assert dragged.file.anchor = { row = 0, col = 0 } and dragged.file.row = 0 and dragged.file.col = 10
 send Click { row = delta_at.row, col = delta_at.col - 4, kind = "press", clicks = 2, alt = false, shift = false } to this
 send State to this get double_clicked
+assert double_clicked.file ≠ null
 assert double_clicked.file.anchor = { row = 1, col = 0 } and double_clicked.file.col = 5
 send Click { row = alpha_at.row, col = alpha_at.col + 2, kind = "press", clicks = 3, alt = false, shift = false } to this
 send State to this get triple_clicked
+assert triple_clicked.file ≠ null
 assert triple_clicked.file.anchor = { row = 0, col = 0 } and triple_clicked.file.row = 1 and triple_clicked.file.col = 0
 send Click { row = alpha_at.row, col = alpha_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
 send Click { row = delta_at.row, col = delta_at.col, kind = "press", clicks = 1, alt = true, shift = false } to this
 send State to this get alt_clicked
+assert alt_clicked.file ≠ null
 assert alt_clicked.file.row = 1 and alt_clicked.file.col = 6 and alt_clicked.file.extra = [{ row = 0, col = 0, want = 0, anchor = null }]
 send Click { row = alpha_at.row, col = alpha_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
 send Click { row = delta_at.row, col = delta_at.col, kind = "press", clicks = 1, alt = false, shift = true } to this
 send State to this get shift_clicked
+assert shift_clicked.file ≠ null
 assert shift_clicked.file.anchor = { row = 0, col = 0 } and shift_clicked.file.row = 1 and shift_clicked.file.col = 6 and shift_clicked.file.extra = null
 | The wheel scrolls the file under it.
 scroll_lines = []
@@ -772,26 +843,31 @@ assert row_two.row > 0
 send HandleMouse { kind = "wheel", button = "down", row = row_two.row, col = row_two.col, shift = false, alt = false, ctrl = false, clicks = 1 } to this
 send Framed to this
 send State to this get wheeled
+assert wheeled.file ≠ null
 assert wheeled.file.top = 3
 send HandleMouse { kind = "wheel", button = "up", row = row_two.row, col = row_two.col, shift = false, alt = false, ctrl = false, clicks = 1 } to this
 send Framed to this
 send State to this get wheeled_back
+assert wheeled_back.file ≠ null
 assert wheeled_back.file.top = 0
 | A click on a tab shows it.
 send ScreenSpot { part = " click.code " } to this get tab_at
 send Click { row = tab_at.row, col = tab_at.col + 2, kind = "press", clicks = 1, alt = false, shift = false } to this
 send State to this get tab_clicked
+assert tab_clicked.file ≠ null
 assert tab_clicked.file.path = "click.code"
 | A click in the explorer opens what is there.
 send ShowExplorer { focused = false } to this
 send ScreenSpot { part = "   hello.code" } to this get tree_at
 send Click { row = tree_at.row, col = tree_at.col + 3, kind = "press", clicks = 1, alt = false, shift = false } to this
 send State to this get tree_clicked
+assert tree_clicked.file ≠ null
 assert tree_clicked.file.path = "hello.code"
 | A menu title opens its menu; an item runs; a click elsewhere closes.
 send ScreenSpot { part = "View" } to this get view_at
 send Click { row = 0, col = view_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
 send State to this get menu_clicked
+assert menu_clicked.menu ≠ null
 assert menu_clicked.menu.index = 1
 send Click { row = 10, col = 70, kind = "press", clicks = 1, alt = false, shift = false } to this
 send State to this get menu_closed
@@ -800,6 +876,7 @@ send Click { row = 0, col = 2, kind = "press", clicks = 1, alt = false, shift = 
 send ScreenSpot { part = "Go to Line" } to this get item_at
 send Click { row = item_at.row, col = item_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
 send State to this get item_clicked
+assert item_clicked.prompt ≠ null
 assert item_clicked.menu = null and item_clicked.prompt.kind = "goto"
 send HandleKey { name = "escape", text = "" } to this
 send DeleteFile { path = "scroll.code" } to files

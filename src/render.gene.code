@@ -11,7 +11,64 @@
 texts = null
 colours = null
 
-RenderUses { texts as given_texts, colours as given_colours } =>
+type Cell = { row ∈ Number, col ∈ Number }
+type Pane = { x ∈ Number, y ∈ Number, width ∈ Number, height ∈ Number, … }
+type Area = { id ∈ Number, x ∈ Number, y ∈ Number, width ∈ Number, height ∈ Number, … }
+type Node = { path ∈ String, name ∈ String, depth ∈ Number, is_dir ∈ Boolean, open ∈ Boolean, … }
+type View = { kind ∈ String, path ∈ String, store ∈ String, dirty ∈ Boolean ∪ Null, … }
+type Group = { slot ∈ String, tabs ∈ Array of View, active ∈ Number, … }
+type Cursor = { row ∈ Number, col ∈ Number, anchor ∈ Cell ∪ Null, … }
+type Buffer = {
+    path ∈ String
+    lines ∈ Array of String
+    row ∈ Number
+    col ∈ Number
+    anchor ∈ Cell ∪ Null
+    extra ∈ Array of Cursor ∪ Null
+    top ∈ Number ∪ Null
+    left ∈ Number ∪ Null
+    dirty ∈ Boolean
+    …
+}
+type TerminalScreen = {
+    lines ∈ Array of Array of { text ∈ String, … }
+    cursor_row ∈ Number
+    cursor_col ∈ Number
+    cursor_visible ∈ Boolean
+    scrolled ∈ Number
+    …
+}
+type Colour = { col ∈ Number, len ∈ Number, kind ∈ String, … }
+type Prompt = {
+    kind ∈ String
+    label ∈ String
+    text ∈ String
+    matches ∈ Array of String ∪ Null
+    sel ∈ Number ∪ Null
+    …
+}
+| The ide gene's state, as `State` answers it.
+type IdeState = {
+    groups ∈ Array of Group
+    current ∈ Number
+    cols ∈ Number
+    rows ∈ Number
+    folder ∈ String
+    tree ∈ Array of Node
+    tree_sel ∈ Number
+    tree_top ∈ Number
+    file ∈ Buffer ∪ Null
+    focus ∈ String
+    menu ∈ { index ∈ Number, item ∈ Number } ∪ Null
+    prompt ∈ Prompt ∪ Null
+    message ∈ String
+    sizes ∈ { left ∈ Number ∪ Null, right ∈ Number ∪ Null, top ∈ Number ∪ Null, bottom ∈ Number ∪ Null, … }
+    keytable ∈ { labels ∈ Object of String, … }
+    settings ∈ Object
+    …
+}
+
+RenderUses { texts ∈ Any as given_texts, colours ∈ Any as given_colours } =>
     texts = given_texts
     colours = given_colours
     return Using
@@ -19,13 +76,14 @@ RenderUses { texts as given_texts, colours as given_colours } =>
 gutter = 5
 
 | The last part of a path: `a/b/c.code` → `c.code`.
-BaseName { path } =>
+BaseName { path ∈ String } =>
     send Split { value = path, separator = "/" } to texts get parts
-    return Name { name = parts.value[length - 1] }
+    pieces = parts.value as Array of String
+    return Name { name = pieces[length - 1] }
 
 | One line's spans, coloured by `spans` (`{ col, len, kind }` from
 | `syntax`), cut to the columns `left` … `left + width`.
-LineSpans { line, spans, left, width } =>
+LineSpans { line ∈ String, spans ∈ Array of Colour, left ∈ Number, width ∈ Number } =>
     at = left
     stop = left + width
     out = []
@@ -46,14 +104,14 @@ LineSpans { line, spans, left, width } =>
 
 | The explorer's rows in `pane` (below its tab strip), scrolled to keep the
 | selection in sight. The folder's name is the first row.
-ExplorerRows { pane, nodes, sel, top, focused, title } =>
+ExplorerRows { pane ∈ Pane, nodes ∈ Array of Node, sel ∈ Number, top ∈ Number, focused ∈ Boolean, title ∈ String } =>
     h = pane.height - 1
     t = top
     if sel < t, t = sel
     if sel ≥ t + h, t = sel - h + 1
     if t < 0, t = 0
     send Upper { value = title } to texts get upper
-    out = [{ row = 1 + pane.y, col = pane.x, spans = [{ text = " " + upper.value, width = pane.width, style = "folder" }] }]
+    out = [{ row = 1 + pane.y, col = pane.x, spans = [{ text = " " + (upper.value as String), width = pane.width, style = "folder" }] }]
     i = 0
     loop
         if i ≥ h, break
@@ -72,7 +130,7 @@ ExplorerRows { pane, nodes, sel, top, focused, title } =>
 
 | A terminal's screen in `pane` (below its tab strip): each row's spans
 | with the terminal's own colours, and its cursor when it has the keys.
-TerminalRows { pane, screen, focused } =>
+TerminalRows { pane ∈ Pane, screen ∈ TerminalScreen ∪ Null, focused ∈ Boolean } =>
     out = []
     if screen = null, return PaneView { overlays = out }
     loop i, line over screen.lines
@@ -81,9 +139,9 @@ TerminalRows { pane, screen, focused } =>
             loop span over line
                 spans += span + { style = "plain" }
             out += { row = 1 + pane.y + i, col = pane.x, spans = spans }
-    if screen.scrolled ≠ null and screen.scrolled > 0
+    if screen.scrolled > 0
         note = " ↑ " + screen.scrolled + " lines back "
-        send Length { value = note } to core get { value as note_size }
+        send Length { value = note } to this get { value as note_size }
         out += { row = 1 + pane.y, col = pane.x + pane.width - note_size, spans = [{ text = note, style = "status" }] }
     view = PaneView { overlays = out }
     if focused and screen.cursor_visible
@@ -92,14 +150,14 @@ TerminalRows { pane, screen, focused } =>
 
 | The tab strip: every tab's name (● when a file has unsaved changes),
 | the active one lit, scrolled so the active one is always in sight.
-TabStrip { tabs, active, width, focused } =>
+TabStrip { tabs ∈ Array of View, active ∈ Number, width ∈ Number, focused ∈ Boolean } =>
     labels = []
     sizes = []
     loop tab over tabs
         send BaseName { path = tab.path } to this get tab_name
         label = " " + tab_name.name + " "
         if tab.dirty = true, label = label + "● "
-        send Length { value = label } to core get { value as size }
+        send Length { value = label } to this get { value as size }
         labels += label
         sizes += size
     first = active
@@ -131,7 +189,7 @@ closing = { ")" = "(", "]" = "[", "}" = "{" }
 | long line goes on in the rows below (no number on them) instead of off
 | the side. The selection, every extra cursor (and its selection), and the
 | bracket matching the one at the cursor are lit over the text.
-EditorView { pane, buffer, focused, wrap } =>
+EditorView { pane ∈ Pane, buffer ∈ Buffer, focused ∈ Boolean, wrap ∈ Boolean } =>
     out = []
     h = pane.height - 1
     tw = pane.width - gutter
@@ -155,7 +213,7 @@ EditorView { pane, buffer, focused, wrap } =>
             r = t
             loop
                 if r ≥ buffer.row, break
-                send Length { value = buffer.lines[r] } to core get { value as n }
+                send Length { value = buffer.lines[r] } to this get { value as n }
                 send Pieces { size = n, width = tw } to this get rows_of
                 used += rows_of.count
                 r += 1
@@ -173,11 +231,11 @@ EditorView { pane, buffer, focused, wrap } =>
         marks += { row = one.row, col = one.col, start = theirs.start, stop = theirs.stop, empty = theirs.empty }
     send BracketPair { lines = buffer.lines, row = buffer.row, col = buffer.col } to this get pair
 
-    coloured = null
+    coloured ∈ Array of Array of Colour ∪ Null = null
     if buffer.path[length - 5, length) = ".code"
         send Join { value = buffer.lines, separator = "\n" } to texts get source
         send Highlight { source = source.value, from = t, until = t + h } to colours get lit
-        if lit is Highlighted, coloured = lit.lines
+        if lit ∈ Highlighted, coloured = lit.lines as Array of Array of Colour
 
     cursor_row = 2 + pane.y
     cursor_col = pane.x + gutter
@@ -189,7 +247,7 @@ EditorView { pane, buffer, focused, wrap } =>
         if i ≥ h, break
         line = buffer.lines[r]
         if line = null, break
-        send Length { value = line } to core get { value as line_size }
+        send Length { value = line } to this get { value as line_size }
         pieces = 1
         if wrap
             send Pieces { size = line_size, width = tw } to this get rows_of
@@ -249,7 +307,7 @@ EditorView { pane, buffer, focused, wrap } =>
 | What is at screen `row`, `col` (the mouse): `kind` "menubar", "tab"
 | (`group`, `tab`), "tree" (`group`, `index` into the explorer's rows),
 | "editor" (`group`, the text's `line` and `col`), "terminal", or "none".
-HitTest { state, row, col } =>
+HitTest { state ∈ IdeState, row ∈ Number, col ∈ Number } =>
     nothing = Hit { kind = "none", group = -1, tab = -1, index = -1, line = -1, col = -1 }
     if row = 0, return nothing + { kind = "menubar" }
     send Placement { state = state } to this get placement
@@ -278,12 +336,11 @@ HitTest { state, row, col } =>
                 if row < first_row, return hit + { kind = "tree" }
                 return hit + { kind = "tree", index = state.tree_top + row - first_row }
             if view.kind = "file"
-                buffer = view
+                buffer = view as Buffer
                 if area.id = state.current and state.file ≠ null, buffer = state.file
-                wrap = false
-                if state.settings ≠ null, wrap = state.settings["editor.wordWrap"] = "on"
+                wrap = state.settings["editor.wordWrap"] = "on"
                 send EditorView { pane = pane, buffer = buffer, focused = focused, wrap = wrap } to this get drawn
-                send Length { value = drawn.map } to core get { value as shown }
+                send Length { value = drawn.map } to this get { value as shown }
                 if shown = 0, return hit + { kind = "editor", line = 0, col = 0 }
                 at = row - drawn.y0
                 spot = drawn.map[at]
@@ -291,7 +348,7 @@ HitTest { state, row, col } =>
                 if at ≥ shown
                     spot = drawn.map[shown - 1]
                     past = true
-                send Length { value = buffer.lines[spot.r] } to core get { value as size }
+                send Length { value = buffer.lines[spot.r] } to this get { value as size }
                 c = spot.s + col - drawn.x0
                 if c < spot.s, c = spot.s
                 if not spot.last and c ≥ spot.s + drawn.tw, c = spot.s + drawn.tw - 1
@@ -301,7 +358,7 @@ HitTest { state, row, col } =>
     return nothing
 
 | How many rows of `width` a line of `size` takes (one, even empty).
-Pieces { size, width } =>
+Pieces { size ∈ Number, width ∈ Number } =>
     n = 1
     k = width
     loop
@@ -313,7 +370,7 @@ Pieces { size, width } =>
 | The part of row `r` (a line of `size`, shown from column `s`, `tw` wide)
 | that the range `start` … `stop` lights: columns `a` … `b`, the text up
 | to `upto` (a line the range runs past: one cell more, its line break).
-LitRange { start, stop, r, size, s, tw } =>
+LitRange { start ∈ Cell, stop ∈ Cell, r ∈ Number, size ∈ Number, s ∈ Number, tw ∈ Number } =>
     if r < start.row or r > stop.row, return Lit { ok = false, a = 0, b = 0, upto = 0 }
     a = 0
     if r = start.row, a = start.col
@@ -328,7 +385,7 @@ LitRange { start, stop, r, size, s, tw } =>
 
 | The bracket at the cursor (or just before it) and the one that matches
 | it, looked for at most 2000 lines away. `found` false when there is none.
-BracketPair { lines, row, col } =>
+BracketPair { lines ∈ Array of String, row ∈ Number, col ∈ Number } =>
     none = Pair { found = false, here = null, there = null }
     line = lines[row]
     if line = null, return none
@@ -352,7 +409,7 @@ BracketPair { lines, row, col } =>
         if seen > 2000, return none
         text = lines[r]
         if text = null, return none
-        send Length { value = text } to core get { value as size }
+        send Length { value = text } to this get { value as size }
         loop
             if c < 0 or c ≥ size, break
             here = text[c]
@@ -366,12 +423,12 @@ BracketPair { lines, row, col } =>
         if r < 0, return none
         c = 0
         if step < 0 and lines[r] ≠ null
-            send Length { value = lines[r] } to core get { value as above }
+            send Length { value = lines[r] } to this get { value as above }
             c = above - 1
 
 | Ctrl+P's list, under the menu bar: the files that match, the one Enter
 | opens lit.
-QuickOpenView { prompt, cols, height } =>
+QuickOpenView { prompt ∈ { sel ∈ Number, matches ∈ Array of String, … }, cols ∈ Number, height ∈ Number } =>
     width = cols - 6
     if width > 90, width = 90
     left = (cols - width) / 2
@@ -404,7 +461,7 @@ welcome = [
     "  Ctrl+Q          Exit"
 ]
 
-WelcomeView { pane } =>
+WelcomeView { pane ∈ Pane } =>
     out = []
     loop i, text over welcome
         if i < pane.height, out += { row = 1 + pane.y + i, col = pane.x + 2, spans = [{ text = text, style = "dim" }] }
@@ -412,9 +469,9 @@ WelcomeView { pane } =>
 
 | The status bar: a prompt being answered, or the last message on the
 | left; where the cursor is and the language on the right.
-StatusBar { width, row, message, prompt, buffer } =>
+StatusBar { width ∈ Number, row ∈ Number, message ∈ String, prompt ∈ Prompt ∪ Null, buffer ∈ Buffer ∪ Null } =>
     if prompt ≠ null
-        send Length { value = prompt.label + prompt.text } to core get { value as typed }
+        send Length { value = prompt.label + prompt.text } to this get { value as typed }
         return Status {
             overlays = [{ row = row, col = 0, spans = [{ text = " " + prompt.label + prompt.text, width = width, style = "prompt" }] }]
             cursor_col = 1 + typed
@@ -425,7 +482,7 @@ StatusBar { width, row, message, prompt, buffer } =>
         if buffer.path[length - 5, length) = ".code", language = "code"
         if buffer.path[length - 5, length) = ".json", language = "JSON"
         right = "Ln " + (buffer.row + 1) + ", Col " + (buffer.col + 1) + "    " + language + "  "
-    send Length { value = right } to core get { value as right_size }
+    send Length { value = right } to this get { value as right_size }
     right_width = 34
     if right_size > right_width, right_width = right_size
     style = "status"
@@ -437,18 +494,18 @@ StatusBar { width, row, message, prompt, buffer } =>
 
 | Where every group goes: `Layout` over the groups' slots. Answers the
 | placed groups (`id` is the group's index), or none — the welcome pane.
-Placement { state } =>
+Placement { state ∈ IdeState } =>
     panes = []
     loop i, group over state.groups
         panes += { id = i, slot = group.slot }
-    send Length { value = panes } to core get { value as count }
+    send Length { value = panes } to this get { value as count }
     if count = 0, panes = [{ id = -1, slot = "c" }]
     send Layout { width = state.cols, height = state.rows - 2, panes = panes, sizes = state.sizes } to this get placed
-    return Placement { placed = placed.panes }
+    return Placement { placed = placed.panes as Array of Area }
 
 | One group in its place: the line down its left edge (unless it is at the
 | screen's), its tab strip, and what the active tab shows.
-GroupView { area, group, index, state, screens } =>
+GroupView { area ∈ Area, group ∈ Group, index ∈ Number, state ∈ IdeState, screens ∈ Object of TerminalScreen } =>
     out = []
     pane = area
     if area.x > 0
@@ -470,11 +527,10 @@ GroupView { area, group, index, state, screens } =>
         send ExplorerRows { pane = content, nodes = state.tree, sel = state.tree_sel, top = state.tree_top, focused = focused, title = folder_name.name } to this get rows
         result = result + { overlays = out + rows.overlays, tree = { top = rows.top, page = rows.page } }
     if view.kind = "file"
-        buffer = view
+        buffer = view as Buffer
         if index = state.current and state.file ≠ null, buffer = state.file
         | EditorView starts its lines a row down: the strip's row is that row.
-        wrap = false
-        if state.settings ≠ null, wrap = state.settings["editor.wordWrap"] = "on"
+        wrap = state.settings["editor.wordWrap"] = "on"
         send EditorView { pane = pane, buffer = buffer, focused = focused, wrap = wrap } to this get rows
         result = result + { overlays = out + rows.overlays, scroll = { group = index, top = rows.top, left = rows.left }, page = rows.page }
         if focused, result = result + { cursor_row = rows.cursor_row, cursor_col = rows.cursor_col }
@@ -486,7 +542,7 @@ GroupView { area, group, index, state, screens } =>
 
 | Everything. `state` is the ide gene's state, whole; `placement` from
 | `Placement`, and `screens` the terminals' screens by id.
-Frame { state, placement, screens } =>
+Frame { state ∈ IdeState, placement ∈ { placed ∈ Array of Area, … }, screens ∈ Object of TerminalScreen } =>
     send BaseName { path = state.folder } to this get folder_name
     title = "ide — " + folder_name.name
     if state.file ≠ null
@@ -522,8 +578,8 @@ Frame { state, placement, screens } =>
         cursor_row = state.rows - 1
         cursor_col = status.cursor_col
 
-    if state.prompt ≠ null and state.prompt.kind = "quick_open"
-        send QuickOpenView { prompt = state.prompt, cols = state.cols, height = state.rows } to this get quick
+    if state.prompt ≠ null and state.prompt.kind = "quick_open" and state.prompt.sel ≠ null and state.prompt.matches ≠ null
+        send QuickOpenView { prompt = { sel = state.prompt.sel, matches = state.prompt.matches }, cols = state.cols, height = state.rows } to this get quick
         overlays = overlays + quick.overlays
 
     if state.menu ≠ null

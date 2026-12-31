@@ -26,6 +26,8 @@
 | center, the center covering the right as well; a corner with its side
 | empty takes the whole side.
 
+type TrackSizes = { left ∈ Number ∪ Null, right ∈ Number ∪ Null, top ∈ Number ∪ Null, bottom ∈ Number ∪ Null, … }
+
 slot_names = ["tl", "t", "tr", "l", "c", "r", "bl", "b", "br"]
 cell_of = { tl = 0, t = 1, tr = 2, l = 3, c = 4, r = 5, bl = 6, b = 7, br = 8 }
 col_of = [0, 1, 2, 0, 1, 2, 0, 1, 2]
@@ -53,7 +55,7 @@ middle_min = 20
 
 | May pane `who` grow into `cell` and stay a rectangle? Only if every live
 | cell in the grown box is already its own, or is `cell`.
-CanGrow { owner, live, who, cell } =>
+CanGrow { owner ∈ Array of Number, live ∈ Array of Boolean, who ∈ Number, cell ∈ Number } =>
     lo_c = col_of[cell], hi_c = col_of[cell]
     lo_r = row_of[cell], hi_r = row_of[cell]
     loop i, o over owner
@@ -70,7 +72,7 @@ CanGrow { owner, live, who, cell } =>
 
 | The sizes of three tracks (columns or rows) of `total`, given which are
 | used and how big a side one is.
-Tracks { total, used, first, last, middle } =>
+Tracks { total ∈ Number, used ∈ Array of Boolean, first ∈ Number, last ∈ Number, middle ∈ Number } =>
     | Both sides and a middle that would be too small: the sides give way.
     if used[0] and used[2] and used[1] and first + last > total - middle
         last = total - middle - first
@@ -93,7 +95,14 @@ Tracks { total, used, first, last, middle } =>
 | `panes` is a list of `{ id, slot }`. Answers `Placed { panes }`, each
 | pane with `x`, `y`, `width`, `height` inside a `width` × `height` body. A
 | pane whose slot is taken by an earlier one is not placed.
-Layout { width, height, panes, side as asked_side, edge as asked_edge, sizes } =>
+Layout {
+    width ∈ Number
+    height ∈ Number
+    panes ∈ Array of { id ∈ Any, slot ∈ String, … }
+    side ∈ Number ∪ Null as asked_side
+    edge ∈ Number ∪ Null as asked_edge
+    sizes ∈ TrackSizes ∪ Null
+} =>
     owner = [-1, -1, -1, -1, -1, -1, -1, -1, -1]
     loop k, pane over panes
         i = cell_of[pane.slot]
@@ -125,15 +134,15 @@ Layout { width, height, panes, side as asked_side, edge as asked_edge, sizes } =
         if not changed, break
 
     side = side_width
-    if asked_side ∈ Number, side = asked_side
+    if asked_side ≠ null, side = asked_side
     edge = edge_height
-    if asked_edge ∈ Number, edge = asked_edge
+    if asked_edge ≠ null, edge = asked_edge
     left = side, right = side, top = edge, bottom = edge
     if sizes ≠ null
-        if sizes.left ∈ Number, left = sizes.left
-        if sizes.right ∈ Number, right = sizes.right
-        if sizes.top ∈ Number, top = sizes.top
-        if sizes.bottom ∈ Number, bottom = sizes.bottom
+        if sizes.left ≠ null, left = sizes.left
+        if sizes.right ≠ null, right = sizes.right
+        if sizes.top ≠ null, top = sizes.top
+        if sizes.bottom ≠ null, bottom = sizes.bottom
     send Tracks { total = width, used = col_used, first = left, last = right, middle = middle_min } to this get xs
     send Tracks { total = height, used = row_used, first = top, last = bottom, middle = 5 } to this get ys
 
