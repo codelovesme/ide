@@ -1320,7 +1320,9 @@ Quit =>
     send WithHidden to this get everything
     send Terminals { groups = everything.groups } to this get open_terminals
     loop id over open_terminals.ids
-        send Close { id = id } to shells
+        | One whose program just ended is closed already.
+        send Close { id = id } to shells get closed
+        if closed ∈ Exception, continue
     if control ≠ null
         send Stop to control_server
         send DropControl { descriptor = control.descriptor } to this
