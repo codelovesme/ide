@@ -57,11 +57,11 @@ FindTab { groups, current, path, store } =>
 | else a new tab after the active one — and that group focused. With no
 | group in `slot` yet, one is made there.
 OpenIn { groups, slot, buffer } =>
-    emit GroupAt { groups = groups, slot = slot } to this get at
+    send GroupAt { groups = groups, slot = slot } to this get at
     if at.index < 0
-        emit Length { value = groups } to core get { value as count }
+        send Length { value = groups } to core get { value as count }
         return Groups { groups = groups + [{ slot = slot, tabs = [buffer], active = 0 }], current = count }
-    emit FindTab { groups = groups, current = at.index, path = buffer.path, store = buffer.store } to this get found
+    send FindTab { groups = groups, current = at.index, path = buffer.path, store = buffer.store } to this get found
     group = groups[at.index]
     changed = group + { active = found.index }
     if found.index < 0
@@ -73,7 +73,7 @@ OpenIn { groups, slot, buffer } =>
 StepTab { groups, current, step } =>
     group = groups[current]
     if group = null, return Groups { groups = groups, current = current }
-    emit Length { value = group.tabs } to core get { value as count }
+    send Length { value = group.tabs } to core get { value as count }
     at = group.active + step
     if at < 0, at = count - 1
     if at ≥ count, at = 0
@@ -83,7 +83,7 @@ StepTab { groups, current, step } =>
 | Which group has the focus once the one at `gone` has closed: the center's
 | if there is one, else the first.
 Refocus { groups } =>
-    emit GroupAt { groups = groups, slot = "c" } to this get center
+    send GroupAt { groups = groups, slot = "c" } to this get center
     if center.index ≥ 0, return Found { index = center.index }
     return Found { index = 0 }
 
@@ -93,10 +93,10 @@ CloseTab { groups, current } =>
     if group = null, return Groups { groups = groups, current = current }
     at = group.active
     tabs = group.tabs[0, at) + group.tabs(at, length)
-    emit Length { value = tabs } to core get { value as left }
+    send Length { value = tabs } to core get { value as left }
     if left = 0
         rest = groups[0, current) + groups(current, length)
-        emit Refocus { groups = rest } to this get next
+        send Refocus { groups = rest } to this get next
         return Groups { groups = rest, current = next.index }
     if at ≥ left, at = left - 1
     changed = group + { tabs = tabs, active = at }
@@ -108,13 +108,13 @@ CloseAt { groups, current, group, tab } =>
     held = groups[group]
     if held = null, return Groups { groups = groups, current = current }
     tabs = held.tabs[0, tab) + held.tabs(tab, length)
-    emit Length { value = tabs } to core get { value as left }
+    send Length { value = tabs } to core get { value as left }
     if left = 0
         rest = groups[0, group) + groups(group, length)
         focus_on = current
         if current > group, focus_on = current - 1
         if current = group
-            emit Refocus { groups = rest } to this get next
+            send Refocus { groups = rest } to this get next
             focus_on = next.index
         return Groups { groups = rest, current = focus_on }
     active = held.active
@@ -129,8 +129,8 @@ MoveTab { groups, current, into } =>
     group = groups[current]
     if group = null or group.slot = into, return Groups { groups = groups, current = current }
     moving = group.tabs[group.active]
-    emit CloseTab { groups = groups, current = current } to this get without
-    emit OpenIn { groups = without.groups, slot = into, buffer = moving } to this get moved
+    send CloseTab { groups = groups, current = current } to this get without
+    send OpenIn { groups = without.groups, slot = into, buffer = moving } to this get moved
     return moved
 
 | Split Editor: `buffer` opened again in the group on the right — or in
@@ -140,7 +140,7 @@ SplitGroups { groups, current, buffer } =>
     if group = null, return Groups { groups = groups, current = current }
     target = "r"
     if group.slot = "r", target = "c"
-    emit OpenIn { groups = groups, slot = target, buffer = buffer } to this get split
+    send OpenIn { groups = groups, slot = target, buffer = buffer } to this get split
     return split
 
 | The files with unsaved changes, over every group: how many, and the

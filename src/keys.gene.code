@@ -169,9 +169,9 @@ KeysUses { json, strings as given_strings } =>
 | One key (no chord) as the tty names it: lower case, modifiers in the
 | order ctrl, shift, alt — so `Shift+Ctrl+E` is `ctrl+shift+e`.
 OneKey { key } =>
-    emit Lower { value = key } to texts get lowered
-    emit Split { value = lowered.value, separator = "+" } to texts get parts
-    emit Length { value = parts.value } to core get { value as count }
+    send Lower { value = key } to texts get lowered
+    send Split { value = lowered.value, separator = "+" } to texts get parts
+    send Length { value = parts.value } to core get { value as count }
     if count < 1, return Normal { key = "" }
     last_part = parts.value[count - 1]
     mods = {}
@@ -184,27 +184,27 @@ OneKey { key } =>
 
 | A key or a chord, normalised part by part.
 NormalKey { key } =>
-    emit Trim { value = key } to texts get trimmed
-    emit Split { value = trimmed.value, separator = " " } to texts get steps
+    send Trim { value = key } to texts get trimmed
+    send Split { value = trimmed.value, separator = " " } to texts get steps
     out = ""
     loop i, step over steps.value
         if step ≠ ""
-            emit OneKey { key = step } to this get one
+            send OneKey { key = step } to this get one
             if out ≠ "", out = out + " "
             out = out + one.key
     return Normal { key = out }
 
 | A key as the menus show it: `ctrl+k ctrl+o` → `Ctrl+K Ctrl+O`.
 KeyLabel { key } =>
-    emit Split { value = key, separator = " " } to texts get steps
+    send Split { value = key, separator = " " } to texts get steps
     out = ""
     loop step over steps.value
-        emit Split { value = step, separator = "+" } to texts get parts
+        send Split { value = step, separator = "+" } to texts get parts
         shown = ""
         loop part over parts.value
             word = shown_as[part]
             if word = null
-                emit Upper { value = part } to texts get upper
+                send Upper { value = part } to texts get upper
                 word = upper.value
             if shown ≠ "", shown = shown + "+"
             shown = shown + word
@@ -241,7 +241,7 @@ Bindings { user } =>
             if good, entries = entries + [entry]
     keys = {}
     loop entry over entries
-        emit NormalKey { key = entry.key } to this get normal
+        send NormalKey { key = entry.key } to this get normal
         key = normal.key
         command = entry.command
         if command[0] = "-" and keys[key] = command[1, length), keys = keys + { "$key" = null }
@@ -250,12 +250,12 @@ Bindings { user } =>
     labels = {}
     loop key, command over keys
         if command ≠ null
-            emit Split { value = key, separator = " " } to texts get steps
-            emit Length { value = steps.value } to core get { value as count }
+            send Split { value = key, separator = " " } to texts get steps
+            send Length { value = steps.value } to core get { value as count }
             first = steps.value[0]
             if count > 1, prefixes = prefixes + { "$first" = true }
             if labels[command] = null
-                emit KeyLabel { key = key } to this get label
+                send KeyLabel { key = key } to this get label
                 labels = labels + { "$command" = label.text }
     problem = ""
     loop i, what over wrong
@@ -266,13 +266,13 @@ Bindings { user } =>
 | `user`'s text (keybindings.json, or null when there is none) as a table.
 ReadBindings { text } =>
     if text = null
-        emit Bindings { user = null } to this get table
+        send Bindings { user = null } to this get table
         return table
-    emit Parse { text = text } to parser get parsed
+    send Parse { text = text } to parser get parsed
     if parsed is Exception
-        emit Bindings { user = null } to this get fallback
+        send Bindings { user = null } to this get fallback
         return fallback + { problem = "keybindings.json is not valid JSON — using the defaults" }
-    emit Bindings { user = parsed.value } to this get table
+    send Bindings { user = parsed.value } to this get table
     return table
 
 | `pending` is the first key of a chord, or `""`. Answers the command to
@@ -291,10 +291,10 @@ Shortcuts { table } =>
         shown = ""
         loop key, command over table.keys
             if command = c.id
-                emit KeyLabel { key = key } to this get label
+                send KeyLabel { key = key } to this get label
                 if shown ≠ "", shown = shown + ", "
                 shown = shown + label.text
-        emit Length { value = shown } to core get { value as size }
+        send Length { value = shown } to core get { value as size }
         pad = "                         "[0, 25 - size)
         if size ≥ 25, pad = "  "
         lines += "  " + shown + pad + c.title + "   (" + c.id + ")"

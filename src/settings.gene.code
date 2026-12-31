@@ -55,7 +55,7 @@ SettingsUses { json } =>
 | was wrong, if anything (`""` when nothing was).
 ReadSettings { text } =>
     if text = null, return Prefs { values = defaults, problem = "" }
-    emit Parse { text = text } to parser get parsed
+    send Parse { text = text } to parser get parsed
     if parsed is Exception
         return Prefs { values = defaults, problem = "settings.json is not valid JSON — using the defaults" }
     given = parsed.value
@@ -101,5 +101,5 @@ ReadSettings { text } =>
 
 | `values` as the text of settings.json.
 WriteSettings { values } =>
-    emit Stringify { value = values, pretty = true } to parser get text
+    send Stringify { value = values, pretty = true } to parser get text
     return SettingsText { text = text.value + "\n" }

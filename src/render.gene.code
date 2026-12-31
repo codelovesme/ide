@@ -20,7 +20,7 @@ gutter = 5
 
 | The last part of a path: `a/b/c.code` → `c.code`.
 BaseName { path } =>
-    emit Split { value = path, separator = "/" } to texts get parts
+    send Split { value = path, separator = "/" } to texts get parts
     return Name { name = parts.value[length - 1] }
 
 | One line's spans, coloured by `spans` (`{ col, len, kind }` from
@@ -52,7 +52,7 @@ ExplorerRows { pane, nodes, sel, top, focused, title } =>
     if sel < t, t = sel
     if sel ≥ t + h, t = sel - h + 1
     if t < 0, t = 0
-    emit Upper { value = title } to texts get upper
+    send Upper { value = title } to texts get upper
     out = [{ row = 1 + pane.y, col = pane.x, spans = [{ text = " " + upper.value, width = pane.width, style = "folder" }] }]
     i = 0
     loop
@@ -61,7 +61,7 @@ ExplorerRows { pane, nodes, sel, top, focused, title } =>
         style = "sidebar"
         text = ""
         if node ≠ null
-            emit Label { node = node } to this get label
+            send Label { node = node } to this get label
             text = label.text
             if node.is_dir, style = "folder"
             if t + i = sel and focused, style = "selected_focus"
@@ -83,7 +83,7 @@ TerminalRows { pane, screen, focused } =>
             out += { row = 1 + pane.y + i, col = pane.x, spans = spans }
     if screen.scrolled ≠ null and screen.scrolled > 0
         note = " ↑ " + screen.scrolled + " lines back "
-        emit Length { value = note } to core get { value as note_size }
+        send Length { value = note } to core get { value as note_size }
         out += { row = 1 + pane.y, col = pane.x + pane.width - note_size, spans = [{ text = note, style = "status" }] }
     view = PaneView { overlays = out }
     if focused and screen.cursor_visible
@@ -96,10 +96,10 @@ TabStrip { tabs, active, width, focused } =>
     labels = []
     sizes = []
     loop tab over tabs
-        emit BaseName { path = tab.path } to this get tab_name
+        send BaseName { path = tab.path } to this get tab_name
         label = " " + tab_name.name + " "
         if tab.dirty = true, label = label + "● "
-        emit Length { value = label } to core get { value as size }
+        send Length { value = label } to core get { value as size }
         labels += label
         sizes += size
     first = active
@@ -155,28 +155,28 @@ EditorView { pane, buffer, focused, wrap } =>
             r = t
             loop
                 if r ≥ buffer.row, break
-                emit Length { value = buffer.lines[r] } to core get { value as n }
-                emit Pieces { size = n, width = tw } to this get rows_of
+                send Length { value = buffer.lines[r] } to core get { value as n }
+                send Pieces { size = n, width = tw } to this get rows_of
                 used += rows_of.count
                 r += 1
-            emit Pieces { size = buffer.col + 1, width = tw } to this get cursor_rows
+            send Pieces { size = buffer.col + 1, width = tw } to this get cursor_rows
             used += cursor_rows.count
             if used ≤ h, break
             t += 1
 
-    emit Selection { buffer = buffer } to this get picked
+    send Selection { buffer = buffer } to this get picked
     extras = buffer.extra
     if extras = null, extras = []
     marks = []
     loop one over extras
-        emit Selection { buffer = { row = one.row, col = one.col, anchor = one.anchor } } to this get theirs
+        send Selection { buffer = { row = one.row, col = one.col, anchor = one.anchor } } to this get theirs
         marks += { row = one.row, col = one.col, start = theirs.start, stop = theirs.stop, empty = theirs.empty }
-    emit BracketPair { lines = buffer.lines, row = buffer.row, col = buffer.col } to this get pair
+    send BracketPair { lines = buffer.lines, row = buffer.row, col = buffer.col } to this get pair
 
     coloured = null
     if buffer.path[length - 5, length) = ".code"
-        emit Join { value = buffer.lines, separator = "\n" } to texts get source
-        emit Highlight { source = source.value, from = t, until = t + h } to colours get lit
+        send Join { value = buffer.lines, separator = "\n" } to texts get source
+        send Highlight { source = source.value, from = t, until = t + h } to colours get lit
         if lit is Highlighted, coloured = lit.lines
 
     cursor_row = 2 + pane.y
@@ -189,10 +189,10 @@ EditorView { pane, buffer, focused, wrap } =>
         if i ≥ h, break
         line = buffer.lines[r]
         if line = null, break
-        emit Length { value = line } to core get { value as line_size }
+        send Length { value = line } to core get { value as line_size }
         pieces = 1
         if wrap
-            emit Pieces { size = line_size, width = tw } to this get rows_of
+            send Pieces { size = line_size, width = tw } to this get rows_of
             pieces = rows_of.count
         p = 0
         loop
@@ -207,17 +207,17 @@ EditorView { pane, buffer, focused, wrap } =>
             if p = 0, number = "" + (r + 1)
             segments = [{ text = line[s, s + tw), style = "plain" }]
             if coloured ≠ null
-                emit LineSpans { line = line, spans = coloured[r - t], left = s, width = tw } to this get cut
+                send LineSpans { line = line, spans = coloured[r - t], left = s, width = tw } to this get cut
                 segments = cut.spans
             numbers = [{ text = number, width = gutter - 1, align = "right", style = number_style }, { text = " ", style = "plain" }]
             out += { row = y, col = pane.x, spans = numbers + segments }
             map += { r = r, s = s, last = p = pieces - 1 }
             if not picked.empty
-                emit LitRange { start = picked.start, stop = picked.stop, r = r, size = line_size, s = s, tw = tw } to this get lit_range
+                send LitRange { start = picked.start, stop = picked.stop, r = r, size = line_size, s = s, tw = tw } to this get lit_range
                 if lit_range.ok, out += { row = y, col = x + lit_range.a - s, spans = [{ text = line[lit_range.a, lit_range.upto), width = lit_range.b - lit_range.a, style = "plain", bg = selection_bg }] }
             loop mark over marks
                 if not mark.empty
-                    emit LitRange { start = mark.start, stop = mark.stop, r = r, size = line_size, s = s, tw = tw } to this get mark_range
+                    send LitRange { start = mark.start, stop = mark.stop, r = r, size = line_size, s = s, tw = tw } to this get mark_range
                     if mark_range.ok, out += { row = y, col = x + mark_range.a - s, spans = [{ text = line[mark_range.a, mark_range.upto), width = mark_range.b - mark_range.a, style = "plain", bg = selection_bg }] }
                 if mark.row = r and mark.col ≥ s and (mark.col < s + tw or p = pieces - 1)
                     under = line[mark.col]
@@ -252,7 +252,7 @@ EditorView { pane, buffer, focused, wrap } =>
 HitTest { state, row, col } =>
     nothing = Hit { kind = "none", group = -1, tab = -1, index = -1, line = -1, col = -1 }
     if row = 0, return nothing + { kind = "menubar" }
-    emit Placement { state = state } to this get placement
+    send Placement { state = state } to this get placement
     loop area over placement.placed
         inside = area.id ≥ 0 and row ≥ 1 + area.y and row < 1 + area.y + area.height and col ≥ area.x and col < area.x + area.width
         if inside
@@ -262,7 +262,7 @@ HitTest { state, row, col } =>
             focused = area.id = state.current and state.focus ≠ "none"
             hit = nothing + { group = area.id }
             if row = 1 + pane.y
-                emit TabStrip { tabs = group.tabs, active = group.active, width = pane.width, focused = focused } to this get strip
+                send TabStrip { tabs = group.tabs, active = group.active, width = pane.width, focused = focused } to this get strip
                 x = pane.x
                 i = strip.first
                 loop
@@ -282,8 +282,8 @@ HitTest { state, row, col } =>
                 if area.id = state.current and state.file ≠ null, buffer = state.file
                 wrap = false
                 if state.settings ≠ null, wrap = state.settings["editor.wordWrap"] = "on"
-                emit EditorView { pane = pane, buffer = buffer, focused = focused, wrap = wrap } to this get drawn
-                emit Length { value = drawn.map } to core get { value as shown }
+                send EditorView { pane = pane, buffer = buffer, focused = focused, wrap = wrap } to this get drawn
+                send Length { value = drawn.map } to core get { value as shown }
                 if shown = 0, return hit + { kind = "editor", line = 0, col = 0 }
                 at = row - drawn.y0
                 spot = drawn.map[at]
@@ -291,7 +291,7 @@ HitTest { state, row, col } =>
                 if at ≥ shown
                     spot = drawn.map[shown - 1]
                     past = true
-                emit Length { value = buffer.lines[spot.r] } to core get { value as size }
+                send Length { value = buffer.lines[spot.r] } to core get { value as size }
                 c = spot.s + col - drawn.x0
                 if c < spot.s, c = spot.s
                 if not spot.last and c ≥ spot.s + drawn.tw, c = spot.s + drawn.tw - 1
@@ -352,7 +352,7 @@ BracketPair { lines, row, col } =>
         if seen > 2000, return none
         text = lines[r]
         if text = null, return none
-        emit Length { value = text } to core get { value as size }
+        send Length { value = text } to core get { value as size }
         loop
             if c < 0 or c ≥ size, break
             here = text[c]
@@ -366,7 +366,7 @@ BracketPair { lines, row, col } =>
         if r < 0, return none
         c = 0
         if step < 0 and lines[r] ≠ null
-            emit Length { value = lines[r] } to core get { value as above }
+            send Length { value = lines[r] } to core get { value as above }
             c = above - 1
 
 | Ctrl+P's list, under the menu bar: the files that match, the one Enter
@@ -414,7 +414,7 @@ WelcomeView { pane } =>
 | left; where the cursor is and the language on the right.
 StatusBar { width, row, message, prompt, buffer } =>
     if prompt ≠ null
-        emit Length { value = prompt.label + prompt.text } to core get { value as typed }
+        send Length { value = prompt.label + prompt.text } to core get { value as typed }
         return Status {
             overlays = [{ row = row, col = 0, spans = [{ text = " " + prompt.label + prompt.text, width = width, style = "prompt" }] }]
             cursor_col = 1 + typed
@@ -425,7 +425,7 @@ StatusBar { width, row, message, prompt, buffer } =>
         if buffer.path[length - 5, length) = ".code", language = "code"
         if buffer.path[length - 5, length) = ".json", language = "JSON"
         right = "Ln " + (buffer.row + 1) + ", Col " + (buffer.col + 1) + "    " + language + "  "
-    emit Length { value = right } to core get { value as right_size }
+    send Length { value = right } to core get { value as right_size }
     right_width = 34
     if right_size > right_width, right_width = right_size
     style = "status"
@@ -441,9 +441,9 @@ Placement { state } =>
     panes = []
     loop i, group over state.groups
         panes += { id = i, slot = group.slot }
-    emit Length { value = panes } to core get { value as count }
+    send Length { value = panes } to core get { value as count }
     if count = 0, panes = [{ id = -1, slot = "c" }]
-    emit Layout { width = state.cols, height = state.rows - 2, panes = panes, sizes = state.sizes } to this get placed
+    send Layout { width = state.cols, height = state.rows - 2, panes = panes, sizes = state.sizes } to this get placed
     return Placement { placed = placed.panes }
 
 | One group in its place: the line down its left edge (unless it is at the
@@ -459,15 +459,15 @@ GroupView { area, group, index, state, screens } =>
             i += 1
         pane = area + { x = area.x + 1, width = area.width - 1 }
     focused = index = state.current and state.focus ≠ "none"
-    emit TabStrip { tabs = group.tabs, active = group.active, width = pane.width, focused = focused } to this get strip
+    send TabStrip { tabs = group.tabs, active = group.active, width = pane.width, focused = focused } to this get strip
     out += { row = 1 + pane.y, col = pane.x, spans = [{ text = "", width = pane.width, style = "pane_title" }] }
     out += { row = 1 + pane.y, col = pane.x, spans = strip.spans }
     view = group.tabs[group.active]
     content = pane + { y = pane.y + 1, height = pane.height - 1 }
     result = GroupDrawn { overlays = out, scroll = null, tree = null, page = null, cursor_row = null, cursor_col = null }
     if view.kind = "explorer"
-        emit BaseName { path = state.folder } to this get folder_name
-        emit ExplorerRows { pane = content, nodes = state.tree, sel = state.tree_sel, top = state.tree_top, focused = focused, title = folder_name.name } to this get rows
+        send BaseName { path = state.folder } to this get folder_name
+        send ExplorerRows { pane = content, nodes = state.tree, sel = state.tree_sel, top = state.tree_top, focused = focused, title = folder_name.name } to this get rows
         result = result + { overlays = out + rows.overlays, tree = { top = rows.top, page = rows.page } }
     if view.kind = "file"
         buffer = view
@@ -475,11 +475,11 @@ GroupView { area, group, index, state, screens } =>
         | EditorView starts its lines a row down: the strip's row is that row.
         wrap = false
         if state.settings ≠ null, wrap = state.settings["editor.wordWrap"] = "on"
-        emit EditorView { pane = pane, buffer = buffer, focused = focused, wrap = wrap } to this get rows
+        send EditorView { pane = pane, buffer = buffer, focused = focused, wrap = wrap } to this get rows
         result = result + { overlays = out + rows.overlays, scroll = { group = index, top = rows.top, left = rows.left }, page = rows.page }
         if focused, result = result + { cursor_row = rows.cursor_row, cursor_col = rows.cursor_col }
     if view.kind = "terminal"
-        emit TerminalRows { pane = content, screen = screens["$view.id"], focused = focused } to this get rows
+        send TerminalRows { pane = content, screen = screens["$view.id"], focused = focused } to this get rows
         result = result + { overlays = out + rows.overlays }
         if rows.cursor_row ≠ null, result = result + { cursor_row = rows.cursor_row, cursor_col = rows.cursor_col }
     return result
@@ -487,12 +487,12 @@ GroupView { area, group, index, state, screens } =>
 | Everything. `state` is the ide gene's state, whole; `placement` from
 | `Placement`, and `screens` the terminals' screens by id.
 Frame { state, placement, screens } =>
-    emit BaseName { path = state.folder } to this get folder_name
+    send BaseName { path = state.folder } to this get folder_name
     title = "ide — " + folder_name.name
     if state.file ≠ null
         title = title + " — " + state.file.path
         if state.file.dirty, title = title + " ●"
-    emit MenuBar { width = state.cols, open = state.menu, title = title } to this get bar
+    send MenuBar { width = state.cols, open = state.menu, title = title } to this get bar
     overlays = bar.overlays
 
     tree_top = state.tree_top
@@ -502,10 +502,10 @@ Frame { state, placement, screens } =>
     views = []
     loop area over placement.placed
         if area.id < 0
-            emit WelcomeView { pane = area } to this get welcome_view
+            send WelcomeView { pane = area } to this get welcome_view
             overlays = overlays + welcome_view.overlays
         if area.id ≥ 0
-            emit GroupView { area = area, group = state.groups[area.id], index = area.id, state = state, screens = screens } to this get drawn
+            send GroupView { area = area, group = state.groups[area.id], index = area.id, state = state, screens = screens } to this get drawn
             overlays = overlays + drawn.overlays
             if drawn.scroll ≠ null, views += drawn.scroll
             if drawn.tree ≠ null
@@ -516,18 +516,18 @@ Frame { state, placement, screens } =>
                 cursor_row = drawn.cursor_row
                 cursor_col = drawn.cursor_col
 
-    emit StatusBar { width = state.cols, row = state.rows - 1, message = state.message, prompt = state.prompt, buffer = state.file } to this get status
+    send StatusBar { width = state.cols, row = state.rows - 1, message = state.message, prompt = state.prompt, buffer = state.file } to this get status
     overlays = overlays + status.overlays
     if state.prompt ≠ null
         cursor_row = state.rows - 1
         cursor_col = status.cursor_col
 
     if state.prompt ≠ null and state.prompt.kind = "quick_open"
-        emit QuickOpenView { prompt = state.prompt, cols = state.cols, height = state.rows } to this get quick
+        send QuickOpenView { prompt = state.prompt, cols = state.cols, height = state.rows } to this get quick
         overlays = overlays + quick.overlays
 
     if state.menu ≠ null
-        emit Dropdown { open = state.menu, labels = state.keytable.labels } to this get dropdown
+        send Dropdown { open = state.menu, labels = state.keytable.labels } to this get dropdown
         overlays = overlays + dropdown.overlays
         cursor_row = null
 

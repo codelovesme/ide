@@ -67,8 +67,8 @@ dropdown_keys = 16
 MenuKey { open, name } =>
     index = open.index
     item = open.item
-    emit Length { value = menus[index].items } to core get { value as count }
-    emit Length { value = menus } to core get { value as menu_count }
+    send Length { value = menus[index].items } to core get { value as count }
+    send Length { value = menus } to core get { value as menu_count }
     if name = "escape" or name = "f10", return MenuResult { open = null, command = null }
     if name = "alt+f", return MenuResult { open = { index = 0, item = 0 }, command = null }
     if name = "alt+v", return MenuResult { open = { index = 1, item = 0 }, command = null }
@@ -102,7 +102,7 @@ MenuBar { width, open, title } =>
         style = "menu"
         if open ≠ null and open.index = i, style = "menu_active"
         label = " " + m.title + " "
-        emit Length { value = label } to core get { value as label_width }
+        send Length { value = label } to core get { value as label_width }
         used += label_width
         spans += { text = label, style = style }
     spans += { text = title + " ", width = width - used, align = "right", style = "title" }
@@ -117,7 +117,7 @@ MenuAt { open, row, col } =>
     if row = 0
         x = 1
         loop i, m over menus
-            emit Length { value = " " + m.title + " " } to core get { value as w }
+            send Length { value = " " + m.title + " " } to core get { value as w }
             if col ≥ x and col < x + w, return MenuHit { index = i, command = null }
             x = x + w
         return MenuHit { index = -1, command = null }

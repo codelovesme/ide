@@ -117,7 +117,7 @@ Layout { width, height, panes, side as asked_side, edge as asked_edge, sizes } =
                 loop neighbour over grow_from[slot_names[cell]]
                     who = owner[cell_of[neighbour]]
                     if who ≥ 0
-                        emit CanGrow { owner = owner, live = live, who = who, cell = cell } to this get g
+                        send CanGrow { owner = owner, live = live, who = who, cell = cell } to this get g
                         if g.ok
                             owner = owner[0, cell) + [who] + owner(cell, length)
                             changed = true
@@ -134,8 +134,8 @@ Layout { width, height, panes, side as asked_side, edge as asked_edge, sizes } =
         if sizes.right ∈ Number, right = sizes.right
         if sizes.top ∈ Number, top = sizes.top
         if sizes.bottom ∈ Number, bottom = sizes.bottom
-    emit Tracks { total = width, used = col_used, first = left, last = right, middle = middle_min } to this get xs
-    emit Tracks { total = height, used = row_used, first = top, last = bottom, middle = 5 } to this get ys
+    send Tracks { total = width, used = col_used, first = left, last = right, middle = middle_min } to this get xs
+    send Tracks { total = height, used = row_used, first = top, last = bottom, middle = 5 } to this get ys
 
     placed = []
     loop k, pane over panes

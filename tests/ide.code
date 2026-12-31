@@ -15,9 +15,9 @@ link "../src/tree.gene.code"
 
 | A frame, the way Render makes one.
 Framed {} =>
-    emit State to this get state
-    emit Placement { state = state } to this get placement
-    emit Frame { state = state, placement = placement, screens = {} } to this get screen
+    send State to this get state
+    send Placement { state = state } to this get placement
+    send Frame { state = state, placement = placement, screens = {} } to this get screen
     return screen
 
 | The texts of every overlay on screen row `row`, left to right as drawn.
@@ -31,8 +31,8 @@ RowTexts { screen, row } =>
 
 | Whether `part` is somewhere in `text`.
 Contains { text, part } =>
-    emit Length { value = text } to core get { value as size }
-    emit Length { value = part } to core get { value as want }
+    send Length { value = text } to core get { value as size }
+    send Length { value = part } to core get { value as want }
     i = 0
     loop
         if i + want > size, break
@@ -43,7 +43,7 @@ Contains { text, part } =>
 | How many rows of the frame are a wrapped line going on: a line-number
 | cell with no number.
 ContinuedRows {} =>
-    emit Framed to this get frame
+    send Framed to this get frame
     n = 0
     loop o over frame.overlays
         if o.spans[0] ≠ null and o.spans[0].style = "line_number" and o.spans[0].text = "", n += 1
@@ -52,35 +52,35 @@ ContinuedRows {} =>
 | Where `part` is on screen in a frame: the row and column of its first
 | character, the first time it is found (spans laid out left to right).
 ScreenSpot { part } =>
-    emit Framed to this get frame
+    send Framed to this get frame
     loop o over frame.overlays
         x = o.col
         loop span over o.spans
-            emit IndexIn { text = span.text, part = part, from = 0 } to this get at
+            send IndexIn { text = span.text, part = part, from = 0 } to this get at
             if at.value ≥ 0, return Spot { row = o.row, col = x + at.value }
-            emit Length { value = span.text } to core get { value as size }
+            send Length { value = span.text } to core get { value as size }
             if span.width ≠ null, size = span.width
             x = x + size
     return Spot { row = -1, col = -1 }
 
 | A mouse event, as the tty pushes it.
 Click { row, col, kind, clicks, alt, shift } =>
-    emit HandleMouse { kind = kind, button = "left", row = row, col = col, shift = shift, alt = alt, ctrl = false, clicks = clicks } to this
+    send HandleMouse { kind = kind, button = "left", row = row, col = col, shift = shift, alt = alt, ctrl = false, clicks = clicks } to this
     return Clicked
 
 | `value` typed, a key a character.
 TypeText { value } =>
-    emit Length { value = value } to core get { value as size }
+    send Length { value = value } to core get { value as size }
     i = 0
     loop
         if i ≥ size, break
-        emit HandleKey { name = value[i], text = value[i] } to this
+        send HandleKey { name = value[i], text = value[i] } to this
         i += 1
     return Typed
 
 | The slot each group is in, and the kind of its active tab.
 WhereNow {} =>
-    emit State to this get state
+    send State to this get state
     out = []
     loop group over state.groups
         out += group.slot + ":" + group.tabs[group.active].kind
@@ -88,7 +88,7 @@ WhereNow {} =>
 
 | The organelles, linked the way the ide links them (tools/organelles.sh
 | lays them out first).
-emit UseOrganelles { from = "organelles" } to this get lib
+send UseOrganelles { from = "organelles" } to this get lib
 assert lib is Linked
 files = lib.fs
 prefs_fs = lib.prefs
@@ -98,90 +98,90 @@ strings_lib = lib.strings
 procs_lib = lib.process
 
 | Settings kept where the tests run, starting from none.
-emit Config { base_path = ".test-config" } to prefs_fs
-emit DeleteFile { path = "settings.json" } to prefs_fs
-emit DeleteFile { path = "keybindings.json" } to prefs_fs
-emit SettingsAt { dir = ".test-config" } to this get first_settings
+send Config { base_path = ".test-config" } to prefs_fs
+send DeleteFile { path = "settings.json" } to prefs_fs
+send DeleteFile { path = "keybindings.json" } to prefs_fs
+send SettingsAt { dir = ".test-config" } to this get first_settings
 assert first_settings.values["workbench.layout.left"] = 30
 assert first_settings.values["workbench.layout.bottom"] = 12
 assert first_settings.values["workbench.sideBar.visible"]
 assert first_settings.values["terminal.location"] = "r"
 
 | A folder to open: a code file, a folder with a file in it, and .git.
-emit Config { base_path = ".test-folder" } to files get made
+send Config { base_path = ".test-folder" } to files get made
 root = made.base_path
-emit RemoveDir { path = "src" } to files
-emit WriteFile { path = "hello.code", content = "| hi\nGreet { who } =>\n    return Hi\n" } to files
-emit WriteFile { path = "src/notes.md", content = "notes" } to files
-emit WriteFile { path = ".git/HEAD", content = "ref" } to files
+send RemoveDir { path = "src" } to files
+send WriteFile { path = "hello.code", content = "| hi\nGreet { who } =>\n    return Hi\n" } to files
+send WriteFile { path = "src/notes.md", content = "notes" } to files
+send WriteFile { path = ".git/HEAD", content = "ref" } to files
 
-emit OpenFolder { path = root } to this get opened
+send OpenFolder { path = root } to this get opened
 assert opened is Opened
-emit ShowExplorer { focused = true } to this
-emit State to this get s
+send ShowExplorer { focused = true } to this
+send State to this get s
 assert s.folder = root
 assert s.tree = [
     { path = "src", name = "src", depth = 0, is_dir = true, open = false }
     { path = "hello.code", name = "hello.code", depth = 0, is_dir = false, open = false }
 ]
 assert s.focus = "tree"
-emit WhereNow to this get start
+send WhereNow to this get start
 assert start.groups = ["l:explorer"]
 
 | A folder that is not there is refused, and the one open stays open.
-emit OpenFolder { path = root + "/nope" } to this get missing
+send OpenFolder { path = root + "/nope" } to this get missing
 assert missing is Failed
 
 | Enter on a folder opens it; left closes it again.
-emit HandleKey { name = "enter", text = "" } to this
-emit State to this get expanded
+send HandleKey { name = "enter", text = "" } to this
+send State to this get expanded
 assert expanded.tree[0].open
-emit HandleKey { name = "left", text = "" } to this
+send HandleKey { name = "left", text = "" } to this
 
 | Down to the code file, enter: it opens in the center, and has the keys.
-emit HandleKey { name = "down", text = "" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit State to this get editing
+send HandleKey { name = "down", text = "" } to this
+send HandleKey { name = "enter", text = "" } to this
+send State to this get editing
 assert editing.focus = "editor"
 assert editing.file.path = "hello.code"
-emit WhereNow to this get with_file
+send WhereNow to this get with_file
 assert with_file.groups = ["l:explorer", "c:file"]
 
 | Typing, undo, redo.
-emit HandleKey { name = "x", text = "x" } to this
-emit HandleKey { name = "y", text = "y" } to this
-emit HandleKey { name = "ctrl+z", text = "" } to this
-emit State to this get undone
+send HandleKey { name = "x", text = "x" } to this
+send HandleKey { name = "y", text = "y" } to this
+send HandleKey { name = "ctrl+z", text = "" } to this
+send State to this get undone
 assert undone.file.lines[0] = "| hi"
-emit HandleKey { name = "ctrl+y", text = "" } to this
-emit State to this get redone
+send HandleKey { name = "ctrl+y", text = "" } to this
+send State to this get redone
 assert redone.file.lines[0] = "xy| hi"
 
 | Ctrl+B moves the keys to the explorer (it is shown), where the arrows
 | move the selection, not the cursor; F6 goes on to the file.
-emit HandleKey { name = "ctrl+b", text = "" } to this
-emit State to this get in_tree
+send HandleKey { name = "ctrl+b", text = "" } to this
+send State to this get in_tree
 assert in_tree.focus = "tree"
-emit HandleKey { name = "up", text = "" } to this
-emit State to this get moved_up
+send HandleKey { name = "up", text = "" } to this
+send State to this get moved_up
 assert moved_up.tree_sel = 0
-emit HandleKey { name = "f6", text = "" } to this
-emit State to this get back
+send HandleKey { name = "f6", text = "" } to this
+send State to this get back
 assert back.focus = "editor"
 assert back.file.row = redone.file.row
 
 | Save.
-emit HandleKey { name = "ctrl+s", text = "" } to this
-emit ReadFile { path = "hello.code" } to files get on_disk
+send HandleKey { name = "ctrl+s", text = "" } to this
+send ReadFile { path = "hello.code" } to files get on_disk
 assert on_disk.content = "xy| hi\nGreet { who } =>\n    return Hi\n"
 
 | The frame at 80 columns: the explorer group 30 wide on the left, the
 | file's group in the center with a line down its left edge; each has a
 | tab strip; the cursor is in the file.
-emit Framed to this get screen
-emit RowTexts { screen = screen, row = 1 } to this get strips
+send Framed to this get screen
+send RowTexts { screen = screen, row = 1 } to this get strips
 assert strips.texts = [" Explorer ", "│", " hello.code "]
-emit RowTexts { screen = screen, row = 2 } to this get second_row
+send RowTexts { screen = screen, row = 2 } to this get second_row
 assert second_row.texts[0] = " .TEST-FOLDER"
 assert screen.cursor_row = 2
 assert screen.cursor_col = 31 + 5 + 2
@@ -194,514 +194,514 @@ assert kinds = ["line_number", "plain", "class", "plain", "variable", "plain", "
 
 | Tabs: a second file opens beside the first; Shift+Tab / Ctrl+Tab switch;
 | edits stay with their tab.
-emit OpenFile { path = "src/notes.md" } to this
-emit HandleKey { name = "q", text = "q" } to this
-emit HandleKey { name = "shift+tab", text = "" } to this
-emit State to this get first_tab
+send OpenFile { path = "src/notes.md" } to this
+send HandleKey { name = "q", text = "q" } to this
+send HandleKey { name = "shift+tab", text = "" } to this
+send State to this get first_tab
 assert first_tab.file.path = "hello.code"
-emit HandleKey { name = "ctrl+tab", text = "" } to this
-emit State to this get second_tab
+send HandleKey { name = "ctrl+tab", text = "" } to this
+send State to this get second_tab
 assert second_tab.file.lines[0] = "qnotes"
-emit Framed to this get tabbed
-emit RowTexts { screen = tabbed, row = 1 } to this get tab_strip
+send Framed to this get tabbed
+send RowTexts { screen = tabbed, row = 1 } to this get tab_strip
 assert tab_strip.texts = [" Explorer ", "│", " hello.code ", " notes.md ● "]
 
 | Move Tab: the file to the right — its own group there — then the
 | explorer into the center as a tab beside the other file.
-emit HandleKey { name = "ctrl+k", text = "" } to this
-emit HandleKey { name = "m", text = "m" } to this
-emit State to this get asking_where
+send HandleKey { name = "ctrl+k", text = "" } to this
+send HandleKey { name = "m", text = "m" } to this
+send State to this get asking_where
 assert asking_where.prompt.kind = "move"
-emit HandleKey { name = "r", text = "r" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit WhereNow to this get moved_right
+send HandleKey { name = "r", text = "r" } to this
+send HandleKey { name = "enter", text = "" } to this
+send WhereNow to this get moved_right
 assert moved_right.groups = ["l:explorer", "c:file", "r:file"]
-emit State to this get after_move
+send State to this get after_move
 assert after_move.file.path = "src/notes.md"
-emit HandleKey { name = "ctrl+b", text = "" } to this
-emit Run { command = "view.moveTab.c" } to this
-emit WhereNow to this get explorer_center
+send HandleKey { name = "ctrl+b", text = "" } to this
+send Run { command = "view.moveTab.c" } to this
+send WhereNow to this get explorer_center
 assert explorer_center.groups = ["c:explorer", "r:file"]
-emit State to this get as_tab
-emit Length { value = as_tab.groups[0].tabs } to core get { value as center_tabs }
+send State to this get as_tab
+send Length { value = as_tab.groups[0].tabs } to core get { value as center_tabs }
 assert center_tabs = 2
 assert as_tab.focus = "tree"
 | And back to the left.
-emit Run { command = "view.explorerLeft" } to this
-emit WhereNow to this get explorer_left
+send Run { command = "view.explorerLeft" } to this
+send WhereNow to this get explorer_left
 assert explorer_left.groups = ["c:file", "r:file", "l:explorer"]
 | A place that is not one is refused.
-emit MoveCurrent { into = "middle" } to this get nowhere
+send MoveCurrent { into = "middle" } to this get nowhere
 assert nowhere is Failed
 
 | Resizing: with the explorer focused, Ctrl+K → widens the left.
-emit HandleKey { name = "ctrl+k", text = "" } to this
-emit HandleKey { name = "right", text = "" } to this
-emit State to this get wider
+send HandleKey { name = "ctrl+k", text = "" } to this
+send HandleKey { name = "right", text = "" } to this
+send State to this get wider
 assert wider.sizes.left = 32
-emit HandleKey { name = "ctrl+k", text = "" } to this
-emit HandleKey { name = "left", text = "" } to this
-emit State to this get narrower
+send HandleKey { name = "ctrl+k", text = "" } to this
+send HandleKey { name = "left", text = "" } to this
+send State to this get narrower
 assert narrower.sizes.left = 30
 
 | Ctrl+B hides the explorer (settings.json says so) and shows it again.
-emit HandleKey { name = "ctrl+b", text = "" } to this
-emit WhereNow to this get hidden
+send HandleKey { name = "ctrl+b", text = "" } to this
+send WhereNow to this get hidden
 assert hidden.groups = ["c:file", "r:file"]
-emit ReadFile { path = "settings.json" } to prefs_fs get stored
-emit Parse { text = stored.content } to json_lib get stored_values
+send ReadFile { path = "settings.json" } to prefs_fs get stored
+send Parse { text = stored.content } to json_lib get stored_values
 assert stored_values.value["workbench.sideBar.visible"] = false
-emit HandleKey { name = "ctrl+b", text = "" } to this
-emit WhereNow to this get shown_again
+send HandleKey { name = "ctrl+b", text = "" } to this
+send WhereNow to this get shown_again
 assert shown_again.groups = ["c:file", "r:file", "l:explorer"]
 
 | A new terminal goes on the right by default (terminal.location), where
 | the AI chat used to be — here beside the file already there.
 assert shown_again.groups[1] = "r:file"
-emit Run { command = "terminal.new" } to this
-emit WhereNow to this get on_the_right
+send Run { command = "terminal.new" } to this
+send WhereNow to this get on_the_right
 assert on_the_right.groups = ["c:file", "r:terminal", "l:explorer"]
-emit RequestClose to this
-emit WhereNow to this get first_terminal_closed
+send RequestClose to this
+send WhereNow to this get first_terminal_closed
 assert first_terminal_closed.groups = ["c:file", "r:file", "l:explorer"]
 
 | terminal.location puts it elsewhere: at the bottom, for the rest.
-emit StoreSetting { key = "terminal.location", value = "b" } to this
+send StoreSetting { key = "terminal.location", value = "b" } to this
 
 | A terminal: Ctrl+` opens one at the bottom, with the keys. Keys go to
 | the shell — except the few commands that skip it (F6 here).
-emit HandleKey { name = "ctrl+`", text = "" } to this
-emit WhereNow to this get with_terminal
+send HandleKey { name = "ctrl+`", text = "" } to this
+send WhereNow to this get with_terminal
 assert with_terminal.groups = ["c:file", "r:file", "l:explorer", "b:terminal"]
-emit State to this get in_terminal
+send State to this get in_terminal
 assert in_terminal.focus = "terminal"
 | Push-to-talk belongs to the terminal; it must not hide the pane.
-emit HandleKey { name = "ctrl+space", text = "" } to this get voice_press
+send HandleKey { name = "ctrl+space", text = "" } to this get voice_press
 assert voice_press is Typed
-emit State to this get after_voice_press
+send State to this get after_voice_press
 assert after_voice_press.focus = "terminal"
-emit KeyReleased { name = "space" } to this
+send KeyReleased { name = "space" } to this
 
 terminal_id = in_terminal.groups[3].tabs[0].id
-emit HandleKey { name = "ctrl+w", text = "" } to this
-emit State to this get still_terminal
+send HandleKey { name = "ctrl+w", text = "" } to this
+send State to this get still_terminal
 assert still_terminal.focus = "terminal"
-emit HandleKey { name = "f6", text = "" } to this
-emit State to this get left_terminal
+send HandleKey { name = "f6", text = "" } to this
+send State to this get left_terminal
 assert left_terminal.focus ≠ "terminal"
 | Ctrl+` again gives the keys back to the terminal.
-emit HandleKey { name = "ctrl+`", text = "" } to this
-emit State to this get back_in_terminal
+send HandleKey { name = "ctrl+`", text = "" } to this
+send State to this get back_in_terminal
 assert back_in_terminal.focus = "terminal"
 | Shift+PgUp in a terminal scrolls it back (the shell never sees it); a
 | key typed brings the live screen back.
-emit HandleKey { name = "shift+pageup", text = "" } to this
-emit State to this get scrolled_back
+send HandleKey { name = "shift+pageup", text = "" } to this
+send State to this get scrolled_back
 assert scrolled_back.terminal_scrolls["$terminal_id"] > 0
-emit HandleKey { name = "shift+pagedown", text = "" } to this
-emit HandleKey { name = "shift+pageup", text = "" } to this
-emit HandleKey { name = "a", text = "a" } to this
-emit State to this get live_again
+send HandleKey { name = "shift+pagedown", text = "" } to this
+send HandleKey { name = "shift+pageup", text = "" } to this
+send HandleKey { name = "a", text = "a" } to this
+send State to this get live_again
 assert live_again.terminal_scrolls["$terminal_id"] = 0
-emit HandleKey { name = "backspace", text = "" } to this
+send HandleKey { name = "backspace", text = "" } to this
 | Ctrl+J with the terminal focused puts it away, its shell still running;
 | Ctrl+J brings it back where it was, with the keys.
-emit HandleKey { name = "ctrl+j", text = "" } to this
-emit WhereNow to this get terminal_away
+send HandleKey { name = "ctrl+j", text = "" } to this
+send WhereNow to this get terminal_away
 assert terminal_away.groups = ["c:file", "r:file", "l:explorer"]
-emit State to this get after_away
+send State to this get after_away
 assert after_away.focus ≠ "terminal"
-emit HandleKey { name = "ctrl+j", text = "" } to this
-emit WhereNow to this get terminal_back
+send HandleKey { name = "ctrl+j", text = "" } to this
+send WhereNow to this get terminal_back
 assert terminal_back.groups = ["c:file", "r:file", "l:explorer", "b:terminal"]
-emit State to this get terminal_back_state
+send State to this get terminal_back_state
 assert terminal_back_state.focus = "terminal" and terminal_back_state.groups[3].tabs[0].id = terminal_id
 | Ctrl+E: the files get the keys; again, they are put away (the edited
 | one too, edits kept); again, back.
-emit HandleKey { name = "ctrl+e", text = "" } to this
-emit State to this get in_files
+send HandleKey { name = "ctrl+e", text = "" } to this
+send State to this get in_files
 assert in_files.focus = "editor"
 edited_before = in_files.file
-emit HandleKey { name = "ctrl+e", text = "" } to this
-emit WhereNow to this get files_away
+send HandleKey { name = "ctrl+e", text = "" } to this
+send WhereNow to this get files_away
 assert files_away.groups = ["l:explorer", "b:terminal"]
-emit HandleKey { name = "ctrl+e", text = "" } to this
-emit State to this get files_back
+send HandleKey { name = "ctrl+e", text = "" } to this
+send State to this get files_back
 assert files_back.focus = "editor" and files_back.file.path = edited_before.path and files_back.file.lines = edited_before.lines
-emit WhereNow to this get files_back_where
+send WhereNow to this get files_back_where
 assert files_back_where.groups = ["l:explorer", "b:terminal", "c:file", "r:file"]
-emit HandleKey { name = "ctrl+j", text = "" } to this
+send HandleKey { name = "ctrl+j", text = "" } to this
 | Moved into the center, as a tab beside the files.
-emit Run { command = "view.moveTab.c" } to this
-emit WhereNow to this get terminal_center
+send Run { command = "view.moveTab.c" } to this
+send WhereNow to this get terminal_center
 assert terminal_center.groups = ["l:explorer", "c:terminal", "r:file"]
 | A terminal whose shell ended closes its tab.
-emit TerminalExited { id = terminal_id, code = 0 } to this
-emit WhereNow to this get terminal_gone
+send TerminalExited { id = terminal_id, code = 0 } to this
+send WhereNow to this get terminal_gone
 assert terminal_gone.groups = ["l:explorer", "c:file", "r:file"]
-emit Close { id = terminal_id } to shells
+send Close { id = terminal_id } to shells
 
 | Closing: an edited file asks; n closes it unsaved.
-emit FocusSlot { slot = "r" } to this
-emit HandleKey { name = "ctrl+w", text = "" } to this
-emit State to this get asked
+send FocusSlot { slot = "r" } to this
+send HandleKey { name = "ctrl+w", text = "" } to this
+send State to this get asked
 assert asked.prompt.kind = "close"
-emit HandleKey { name = "n", text = "n" } to this
-emit WhereNow to this get right_closed
+send HandleKey { name = "n", text = "n" } to this
+send WhereNow to this get right_closed
 assert right_closed.groups = ["l:explorer", "c:file"]
 
 | Quitting with an unsaved file asks; Escape keeps it.
-emit FocusSlot { slot = "c" } to this
-emit HandleKey { name = "z", text = "z" } to this
-emit HandleKey { name = "ctrl+q", text = "" } to this
-emit State to this get quitting
+send FocusSlot { slot = "c" } to this
+send HandleKey { name = "z", text = "z" } to this
+send HandleKey { name = "ctrl+q", text = "" } to this
+send State to this get quitting
 assert quitting.prompt.label = "Save changes to hello.code before exit? (y / n / Escape) "
-emit HandleKey { name = "escape", text = "" } to this
-emit HandleKey { name = "ctrl+z", text = "" } to this
+send HandleKey { name = "escape", text = "" } to this
+send HandleKey { name = "ctrl+z", text = "" } to this
 
 | The shortcuts open read-only, in the files' place.
-emit HandleKey { name = "ctrl+k", text = "" } to this
-emit HandleKey { name = "ctrl+s", text = "" } to this
-emit State to this get help
+send HandleKey { name = "ctrl+k", text = "" } to this
+send HandleKey { name = "ctrl+s", text = "" } to this
+send State to this get help
 assert help.file.readonly
 assert help.file.lines[0] = "Keyboard Shortcuts"
-emit HandleKey { name = "q", text = "q" } to this
-emit State to this get refused
+send HandleKey { name = "q", text = "q" } to this
+send State to this get refused
 assert refused.message = "This file is read-only."
-emit HandleKey { name = "ctrl+w", text = "" } to this
+send HandleKey { name = "ctrl+w", text = "" } to this
 
 | Ctrl+K Ctrl+O asks for a folder; Escape drops it.
-emit HandleKey { name = "ctrl+k", text = "" } to this
-emit HandleKey { name = "ctrl+o", text = "" } to this
-emit State to this get asking
+send HandleKey { name = "ctrl+k", text = "" } to this
+send HandleKey { name = "ctrl+o", text = "" } to this
+send State to this get asking
 assert asking.prompt.text = root + "/"
-emit HandleKey { name = "escape", text = "" } to this
+send HandleKey { name = "escape", text = "" } to this
 
 | The menus: File, View, Settings, Help. Alt+S opens Settings; Enter on
 | its first item opens settings.json; arrows wrap round all four.
-emit Framed to this get bar
-emit RowTexts { screen = bar, row = 0 } to this get bar_texts
+send Framed to this get bar
+send RowTexts { screen = bar, row = 0 } to this get bar_texts
 assert bar_texts.texts[1] = " File " and bar_texts.texts[3] = " Settings " and bar_texts.texts[4] = " Help "
-emit HandleKey { name = "alt+s", text = "" } to this
-emit State to this get settings_menu
+send HandleKey { name = "alt+s", text = "" } to this
+send State to this get settings_menu
 assert settings_menu.menu.index = 2
-emit HandleKey { name = "right", text = "" } to this
-emit HandleKey { name = "right", text = "" } to this
-emit State to this get wrapped
+send HandleKey { name = "right", text = "" } to this
+send HandleKey { name = "right", text = "" } to this
+send State to this get wrapped
 assert wrapped.menu.index = 0
-emit HandleKey { name = "left", text = "" } to this
-emit HandleKey { name = "left", text = "" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit State to this get from_menu
+send HandleKey { name = "left", text = "" } to this
+send HandleKey { name = "left", text = "" } to this
+send HandleKey { name = "enter", text = "" } to this
+send State to this get from_menu
 assert from_menu.menu = null
 assert from_menu.file.path = "settings.json"
-emit HandleKey { name = "ctrl+w", text = "" } to this
+send HandleKey { name = "ctrl+w", text = "" } to this
 
 | Ctrl+, opens settings.json; saving an edit to it applies it.
-emit HandleKey { name = "ctrl+,", text = "" } to this
-emit State to this get editing_settings
+send HandleKey { name = "ctrl+,", text = "" } to this
+send State to this get editing_settings
 assert editing_settings.file.path = "settings.json"
-emit SetLines { lines = ["{", "  \"workbench.layout.left\": 40,", "  \"workbench.sideBar.width\": 99", "}", ""] } to this
-emit HandleKey { name = "ctrl+s", text = "" } to this
-emit State to this get applied
+send SetLines { lines = ["{", "  \"workbench.layout.left\": 40,", "  \"workbench.sideBar.width\": 99", "}", ""] } to this
+send HandleKey { name = "ctrl+s", text = "" } to this
+send State to this get applied
 assert applied.sizes.left = 40
 assert applied.message = "Settings saved and applied"
 | The name before 0.6 is still read when the new one is absent.
-emit SetLines { lines = ["{ \"workbench.sideBar.width\": 44 }"] } to this
-emit HandleKey { name = "ctrl+s", text = "" } to this
-emit State to this get old_name
+send SetLines { lines = ["{ \"workbench.sideBar.width\": 44 }"] } to this
+send HandleKey { name = "ctrl+s", text = "" } to this
+send State to this get old_name
 assert old_name.sizes.left = 44
-emit SetLines { lines = ["{ \"workbench.layout.left\": \"wide\" }"] } to this
-emit HandleKey { name = "ctrl+s", text = "" } to this
-emit State to this get fell_back
+send SetLines { lines = ["{ \"workbench.layout.left\": \"wide\" }"] } to this
+send HandleKey { name = "ctrl+s", text = "" } to this
+send State to this get fell_back
 assert fell_back.sizes.left = 30
 assert fell_back.message = "Error: settings.json: using the default for workbench.layout.left (10 or more)"
 
 | keybindings.json: an entry's key runs its command once saved.
-emit Run { command = "keybindings.open" } to this
-emit State to this get bindings_open
+send Run { command = "keybindings.open" } to this
+send State to this get bindings_open
 assert bindings_open.file.path = "keybindings.json"
-emit SetLines { lines = ["[", "  { \"key\": \"f9\", \"command\": \"view.explorer\" }", "]"] } to this
-emit HandleKey { name = "ctrl+s", text = "" } to this
-emit State to this get bindings_saved
+send SetLines { lines = ["[", "  { \"key\": \"f9\", \"command\": \"view.explorer\" }", "]"] } to this
+send HandleKey { name = "ctrl+s", text = "" } to this
+send State to this get bindings_saved
 assert bindings_saved.message = "Keyboard shortcuts saved and applied"
-emit HandleKey { name = "f9", text = "" } to this
-emit State to this get after_g
+send HandleKey { name = "f9", text = "" } to this
+send State to this get after_g
 assert after_g.focus = "tree"
 
 | New File (Ctrl+N): nothing picked in the explorer yet — at the root.
-emit OpenFolder { path = root } to this
-emit ShowExplorer { focused = true } to this
-emit HandleKey { name = "ctrl+n", text = "" } to this
-emit State to this get new_at_root
+send OpenFolder { path = root } to this
+send ShowExplorer { focused = true } to this
+send HandleKey { name = "ctrl+n", text = "" } to this
+send State to this get new_at_root
 assert new_at_root.prompt.kind = "new_file" and new_at_root.prompt.dir = ""
-emit TypeText { value = "top.code" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit Exists { path = "top.code" } to files get top_made
+send TypeText { value = "top.code" } to this
+send HandleKey { name = "enter", text = "" } to this
+send Exists { path = "top.code" } to files get top_made
 assert top_made.is_file
-emit State to this get top_open
+send State to this get top_open
 assert top_open.file.path = "top.code" and top_open.message = "Created top.code"
 | A folder picked: in it, the folder opened in the explorer, the file selected.
-emit ShowExplorer { focused = true } to this
-emit HandleKey { name = "home", text = "" } to this
-emit State to this get on_src
+send ShowExplorer { focused = true } to this
+send HandleKey { name = "home", text = "" } to this
+send State to this get on_src
 assert on_src.tree[on_src.tree_sel].path = "src"
-emit HandleKey { name = "ctrl+n", text = "" } to this
-emit State to this get new_in_src
+send HandleKey { name = "ctrl+n", text = "" } to this
+send State to this get new_in_src
 assert new_in_src.prompt.dir = "src" and new_in_src.prompt.label = "New file in src/: "
-emit TypeText { value = "b.code" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit Exists { path = "src/b.code" } to files get b_made
+send TypeText { value = "b.code" } to this
+send HandleKey { name = "enter", text = "" } to this
+send Exists { path = "src/b.code" } to files get b_made
 assert b_made.is_file
-emit State to this get b_open
+send State to this get b_open
 assert b_open.file.path = "src/b.code"
 assert b_open.tree[b_open.tree_sel].path = "src/b.code" and b_open.tree[0].open
 | A file picked: in its folder. A trailing / makes a folder.
-emit ShowExplorer { focused = true } to this
-emit HandleKey { name = "ctrl+n", text = "" } to this
-emit State to this get beside_b
+send ShowExplorer { focused = true } to this
+send HandleKey { name = "ctrl+n", text = "" } to this
+send State to this get beside_b
 assert beside_b.prompt.dir = "src"
-emit TypeText { value = "deep/" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit Exists { path = "src/deep" } to files get deep_made
+send TypeText { value = "deep/" } to this
+send HandleKey { name = "enter", text = "" } to this
+send Exists { path = "src/deep" } to files get deep_made
 assert deep_made.is_dir
 | The new folder is selected, so the next file goes in it; a name that
 | is taken is refused.
-emit ShowExplorer { focused = true } to this
-emit HandleKey { name = "ctrl+n", text = "" } to this
-emit State to this get in_deep
+send ShowExplorer { focused = true } to this
+send HandleKey { name = "ctrl+n", text = "" } to this
+send State to this get in_deep
 assert in_deep.prompt.dir = "src/deep"
-emit TypeText { value = "c.code" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit ShowExplorer { focused = true } to this
-emit HandleKey { name = "ctrl+n", text = "" } to this
-emit TypeText { value = "c.code" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit State to this get taken
+send TypeText { value = "c.code" } to this
+send HandleKey { name = "enter", text = "" } to this
+send ShowExplorer { focused = true } to this
+send HandleKey { name = "ctrl+n", text = "" } to this
+send TypeText { value = "c.code" } to this
+send HandleKey { name = "enter", text = "" } to this
+send State to this get taken
 assert taken.message = "Error: src/deep/c.code is there already"
-emit DeleteFile { path = "src/deep/c.code" } to files
-emit RemoveDir { path = "src/deep" } to files
+send DeleteFile { path = "src/deep/c.code" } to files
+send RemoveDir { path = "src/deep" } to files
 | The explorer hidden: at the root again.
-emit HideExplorer to this
-emit HandleKey { name = "ctrl+n", text = "" } to this
-emit State to this get hidden_root
+send HideExplorer to this
+send HandleKey { name = "ctrl+n", text = "" } to this
+send State to this get hidden_root
 assert hidden_root.prompt.dir = ""
-emit HandleKey { name = "escape", text = "" } to this
+send HandleKey { name = "escape", text = "" } to this
 
 | Alt+← / Alt+→: back and forward through where the cursor has been —
 | another file, or a jump of 10 lines or more.
 long_lines = []
 loop i over [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
     long_lines += "line " + i
-emit Join { value = long_lines, separator = "\n" } to strings_lib get long_text
-emit WriteFile { path = "long.code", content = long_text.value } to files
-emit OpenFile { path = "long.code" } to this
-emit HandleKey { name = "down", text = "" } to this
-emit HandleKey { name = "ctrl+end", text = "" } to this
-emit OpenFile { path = "hello.code" } to this
-emit HandleKey { name = "alt+left", text = "" } to this
-emit State to this get went_back
+send Join { value = long_lines, separator = "\n" } to strings_lib get long_text
+send WriteFile { path = "long.code", content = long_text.value } to files
+send OpenFile { path = "long.code" } to this
+send HandleKey { name = "down", text = "" } to this
+send HandleKey { name = "ctrl+end", text = "" } to this
+send OpenFile { path = "hello.code" } to this
+send HandleKey { name = "alt+left", text = "" } to this
+send State to this get went_back
 assert went_back.file.path = "long.code" and went_back.file.row = 29
-emit HandleKey { name = "alt+left", text = "" } to this
-emit State to this get went_back_again
+send HandleKey { name = "alt+left", text = "" } to this
+send State to this get went_back_again
 assert went_back_again.file.path = "long.code" and went_back_again.file.row = 1
-emit HandleKey { name = "alt+right", text = "" } to this
-emit HandleKey { name = "alt+right", text = "" } to this
-emit State to this get went_forward
+send HandleKey { name = "alt+right", text = "" } to this
+send HandleKey { name = "alt+right", text = "" } to this
+send State to this get went_forward
 assert went_forward.file.path = "hello.code"
 | Going back, then somewhere new, drops what was ahead.
-emit HandleKey { name = "alt+left", text = "" } to this
-emit HandleKey { name = "ctrl+home", text = "" } to this
-emit HandleKey { name = "alt+right", text = "" } to this
-emit State to this get nothing_ahead
+send HandleKey { name = "alt+left", text = "" } to this
+send HandleKey { name = "ctrl+home", text = "" } to this
+send HandleKey { name = "alt+right", text = "" } to this
+send State to this get nothing_ahead
 assert nothing_ahead.message = "Nowhere further to go" and nothing_ahead.file.row = 0
-emit DeleteFile { path = "long.code" } to files
+send DeleteFile { path = "long.code" } to files
 
 | Ctrl+P: the project's files by name, as it is typed — those whose own
 | name has it first, then those with its letters in order; ↑/↓ pick,
 | Enter opens, Escape closes.
-emit WriteFile { path = "src/hello_test.code", content = "x" } to files
-emit HandleKey { name = "ctrl+p", text = "" } to this
-emit State to this get quick
+send WriteFile { path = "src/hello_test.code", content = "x" } to files
+send HandleKey { name = "ctrl+p", text = "" } to this
+send State to this get quick
 assert quick.prompt.kind = "quick_open" and quick.prompt.label = "Go to file: "
-emit TypeText { value = "hello" } to this
-emit State to this get quick_typed
+send TypeText { value = "hello" } to this
+send State to this get quick_typed
 assert quick_typed.prompt.matches = ["hello.code", "src/hello_test.code"] and quick_typed.prompt.sel = 0
-emit Framed to this get quick_frame
+send Framed to this get quick_frame
 quick_listed = false
 loop o over quick_frame.overlays
     loop span over o.spans
         if span.text = "  src/hello_test.code", quick_listed = true
 assert quick_listed
-emit HandleKey { name = "down", text = "" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit State to this get quick_opened
+send HandleKey { name = "down", text = "" } to this
+send HandleKey { name = "enter", text = "" } to this
+send State to this get quick_opened
 assert quick_opened.prompt = null and quick_opened.file.path = "src/hello_test.code" and quick_opened.focus = "editor"
-emit HandleKey { name = "ctrl+p", text = "" } to this
-emit TypeText { value = "hlc" } to this
-emit State to this get quick_spread
+send HandleKey { name = "ctrl+p", text = "" } to this
+send TypeText { value = "hlc" } to this
+send State to this get quick_spread
 assert quick_spread.prompt.matches = ["hello.code", "src/hello_test.code"]
-emit HandleKey { name = "backspace", text = "" } to this
-emit HandleKey { name = "backspace", text = "" } to this
-emit HandleKey { name = "backspace", text = "" } to this
-emit TypeText { value = "notes" } to this
-emit State to this get quick_notes
+send HandleKey { name = "backspace", text = "" } to this
+send HandleKey { name = "backspace", text = "" } to this
+send HandleKey { name = "backspace", text = "" } to this
+send TypeText { value = "notes" } to this
+send State to this get quick_notes
 assert quick_notes.prompt.matches = ["src/notes.md"]
-emit HandleKey { name = "escape", text = "" } to this
-emit State to this get quick_closed
+send HandleKey { name = "escape", text = "" } to this
+send State to this get quick_closed
 assert quick_closed.prompt = null and quick_closed.file.path = "src/hello_test.code"
 
 | Ctrl+F: as it is typed, the next match from the cursor is selected and
 | counted; Enter the next, Shift+Enter the one before, round; Escape
 | leaves the cursor on it.
-emit WriteFile { path = "find.code", content = "alpha beta\nBeta gamma\nalpha\n" } to files
-emit OpenFile { path = "find.code" } to this
-emit HandleKey { name = "ctrl+f", text = "" } to this
-emit TypeText { value = "beta" } to this
-emit State to this get found_one
+send WriteFile { path = "find.code", content = "alpha beta\nBeta gamma\nalpha\n" } to files
+send OpenFile { path = "find.code" } to this
+send HandleKey { name = "ctrl+f", text = "" } to this
+send TypeText { value = "beta" } to this
+send State to this get found_one
 assert found_one.prompt.kind = "find" and found_one.prompt.label = "Find (1 of 2): "
 assert found_one.file.anchor = { row = 0, col = 6 } and found_one.file.row = 0 and found_one.file.col = 10
-emit HandleKey { name = "enter", text = "" } to this
-emit State to this get found_two
+send HandleKey { name = "enter", text = "" } to this
+send State to this get found_two
 assert found_two.prompt.label = "Find (2 of 2): " and found_two.file.anchor = { row = 1, col = 0 } and found_two.file.col = 4
-emit HandleKey { name = "enter", text = "" } to this
-emit State to this get found_round
+send HandleKey { name = "enter", text = "" } to this
+send State to this get found_round
 assert found_round.prompt.label = "Find (1 of 2): " and found_round.file.row = 0
-emit HandleKey { name = "shift+enter", text = "" } to this
-emit State to this get found_back
+send HandleKey { name = "shift+enter", text = "" } to this
+send State to this get found_back
 assert found_back.prompt.label = "Find (2 of 2): " and found_back.file.row = 1
-emit TypeText { value = "x" } to this
-emit State to this get found_none
+send TypeText { value = "x" } to this
+send State to this get found_none
 assert found_none.prompt.label = "Find (no results): " and found_none.file.anchor = null
-emit HandleKey { name = "backspace", text = "" } to this
-emit HandleKey { name = "escape", text = "" } to this
-emit State to this get found_left
+send HandleKey { name = "backspace", text = "" } to this
+send HandleKey { name = "escape", text = "" } to this
+send State to this get found_left
 assert found_left.prompt = null and found_left.file.row = 1 and found_left.file.anchor = { row = 1, col = 0 }
 | Ctrl+F with no file open says so.
-emit ShowExplorer { focused = true } to this
-emit HandleKey { name = "ctrl+f", text = "" } to this
-emit State to this get find_nowhere
+send ShowExplorer { focused = true } to this
+send HandleKey { name = "ctrl+f", text = "" } to this
+send State to this get find_nowhere
 assert find_nowhere.prompt = null and find_nowhere.message = "Find works in a file — open one first"
-emit FocusSlot { slot = "c" } to this
+send FocusSlot { slot = "c" } to this
 
 | The clipboard: the ide's own here, so the desktop's is never touched.
 | Ctrl+C copies the selection, Ctrl+X cuts it, Ctrl+V pastes — each
 | change one undo step; the selection is drawn.
-emit UnlinkClipboard to this
-emit OpenFile { path = "find.code" } to this
-emit HandleKey { name = "ctrl+home", text = "" } to this
-emit HandleKey { name = "ctrl+c", text = "" } to this
-emit State to this get nothing_copied
+send UnlinkClipboard to this
+send OpenFile { path = "find.code" } to this
+send HandleKey { name = "ctrl+home", text = "" } to this
+send HandleKey { name = "ctrl+c", text = "" } to this
+send State to this get nothing_copied
 assert nothing_copied.message = "Nothing is selected — Shift+arrows or Ctrl+A select"
-emit HandleKey { name = "shift+end", text = "" } to this
-emit Framed to this get selected_frame
+send HandleKey { name = "shift+end", text = "" } to this
+send Framed to this get selected_frame
 lit = ""
 loop o over selected_frame.overlays
     loop span over o.spans
         if span.bg = [38, 79, 120], lit = lit + span.text
 assert lit = "alpha beta"
-emit HandleKey { name = "ctrl+c", text = "" } to this
-emit HandleKey { name = "ctrl+end", text = "" } to this
-emit HandleKey { name = "ctrl+v", text = "" } to this
-emit State to this get pasted
+send HandleKey { name = "ctrl+c", text = "" } to this
+send HandleKey { name = "ctrl+end", text = "" } to this
+send HandleKey { name = "ctrl+v", text = "" } to this
+send State to this get pasted
 assert pasted.file.lines = ["alpha beta", "Beta gamma", "alpha", "alpha beta"] and pasted.file.col = 10 and pasted.file.dirty
-emit HandleKey { name = "ctrl+z", text = "" } to this
-emit State to this get unpasted
+send HandleKey { name = "ctrl+z", text = "" } to this
+send State to this get unpasted
 assert unpasted.file.lines = ["alpha beta", "Beta gamma", "alpha", ""]
-emit HandleKey { name = "ctrl+home", text = "" } to this
+send HandleKey { name = "ctrl+home", text = "" } to this
 loop i over [1, 2, 3, 4, 5, 6]
-    emit HandleKey { name = "shift+right", text = "" } to this
-emit HandleKey { name = "ctrl+x", text = "" } to this
-emit State to this get cut_out
+    send HandleKey { name = "shift+right", text = "" } to this
+send HandleKey { name = "ctrl+x", text = "" } to this
+send State to this get cut_out
 assert cut_out.file.lines[0] = "beta" and cut_out.file.col = 0
-emit HandleKey { name = "ctrl+z", text = "" } to this
-emit State to this get uncut
+send HandleKey { name = "ctrl+z", text = "" } to this
+send State to this get uncut
 assert uncut.file.lines[0] = "alpha beta"
 | More than one line: the line breaks are kept.
-emit HandleKey { name = "ctrl+home", text = "" } to this
-emit HandleKey { name = "shift+down", text = "" } to this
-emit HandleKey { name = "shift+end", text = "" } to this
-emit HandleKey { name = "ctrl+c", text = "" } to this
-emit HandleKey { name = "ctrl+end", text = "" } to this
-emit HandleKey { name = "ctrl+v", text = "" } to this
-emit State to this get two_pasted
+send HandleKey { name = "ctrl+home", text = "" } to this
+send HandleKey { name = "shift+down", text = "" } to this
+send HandleKey { name = "shift+end", text = "" } to this
+send HandleKey { name = "ctrl+c", text = "" } to this
+send HandleKey { name = "ctrl+end", text = "" } to this
+send HandleKey { name = "ctrl+v", text = "" } to this
+send State to this get two_pasted
 assert two_pasted.file.lines = ["alpha beta", "Beta gamma", "alpha", "alpha beta", "Beta gamma"] and two_pasted.file.row = 4
-emit HandleKey { name = "ctrl+z", text = "" } to this
-emit DeleteFile { path = "find.code" } to files
-emit DeleteFile { path = "src/hello_test.code" } to files
+send HandleKey { name = "ctrl+z", text = "" } to this
+send DeleteFile { path = "find.code" } to files
+send DeleteFile { path = "src/hello_test.code" } to files
 
 | Ctrl+G goes to a line, or a line and a column; past the end, the last.
-emit WriteFile { path = "edit.code", content = "alpha beta\nBeta gamma\nf(x)\n" } to files
-emit OpenFile { path = "edit.code" } to this
-emit HandleKey { name = "ctrl+g", text = "" } to this
-emit State to this get goto_asked
+send WriteFile { path = "edit.code", content = "alpha beta\nBeta gamma\nf(x)\n" } to files
+send OpenFile { path = "edit.code" } to this
+send HandleKey { name = "ctrl+g", text = "" } to this
+send State to this get goto_asked
 assert goto_asked.prompt.kind = "goto"
-emit TypeText { value = "3" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit State to this get gone
+send TypeText { value = "3" } to this
+send HandleKey { name = "enter", text = "" } to this
+send State to this get gone
 assert gone.prompt = null and gone.file.row = 2 and gone.file.col = 0
-emit HandleKey { name = "ctrl+g", text = "" } to this
-emit TypeText { value = "2:6" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit State to this get gone_col
+send HandleKey { name = "ctrl+g", text = "" } to this
+send TypeText { value = "2:6" } to this
+send HandleKey { name = "enter", text = "" } to this
+send State to this get gone_col
 assert gone_col.file.row = 1 and gone_col.file.col = 5
-emit HandleKey { name = "ctrl+g", text = "" } to this
-emit TypeText { value = "99" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit State to this get gone_end
+send HandleKey { name = "ctrl+g", text = "" } to this
+send TypeText { value = "99" } to this
+send HandleKey { name = "enter", text = "" } to this
+send State to this get gone_end
 assert gone_end.file.row = 3
 
 | Ctrl+H: what to find, then what to put instead; Enter replaces every
 | one, as one undo step, and says how many.
-emit HandleKey { name = "ctrl+h", text = "" } to this
-emit TypeText { value = "alpha" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit State to this get replacing
+send HandleKey { name = "ctrl+h", text = "" } to this
+send TypeText { value = "alpha" } to this
+send HandleKey { name = "enter", text = "" } to this
+send State to this get replacing
 assert replacing.prompt.kind = "replace_with"
-emit TypeText { value = "omega" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit State to this get replaced
+send TypeText { value = "omega" } to this
+send HandleKey { name = "enter", text = "" } to this
+send State to this get replaced
 assert replaced.prompt = null and replaced.message = "Replaced 1" and replaced.file.lines[0] = "omega beta"
-emit HandleKey { name = "ctrl+h", text = "" } to this
-emit TypeText { value = "beta" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit TypeText { value = "b" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit State to this get replaced_two
+send HandleKey { name = "ctrl+h", text = "" } to this
+send TypeText { value = "beta" } to this
+send HandleKey { name = "enter", text = "" } to this
+send TypeText { value = "b" } to this
+send HandleKey { name = "enter", text = "" } to this
+send State to this get replaced_two
 assert replaced_two.message = "Replaced 2" and replaced_two.file.lines[0] = "omega b" and replaced_two.file.lines[1] = "b gamma"
-emit HandleKey { name = "ctrl+z", text = "" } to this
-emit HandleKey { name = "ctrl+z", text = "" } to this
-emit State to this get unreplaced
+send HandleKey { name = "ctrl+z", text = "" } to this
+send HandleKey { name = "ctrl+z", text = "" } to this
+send State to this get unreplaced
 assert unreplaced.file.lines[0] = "alpha beta" and unreplaced.file.lines[1] = "Beta gamma"
 
 | Ctrl+D: the word, then the next same text with a cursor of its own,
 | drawn; typing goes in at both; Ctrl+Z puts it back, one cursor again.
-emit WriteFile { path = "multi.code", content = "foo bar foo\n" } to files
-emit OpenFile { path = "multi.code" } to this
-emit HandleKey { name = "ctrl+d", text = "" } to this
-emit HandleKey { name = "ctrl+d", text = "" } to this
-emit State to this get two_cursors
+send WriteFile { path = "multi.code", content = "foo bar foo\n" } to files
+send OpenFile { path = "multi.code" } to this
+send HandleKey { name = "ctrl+d", text = "" } to this
+send HandleKey { name = "ctrl+d", text = "" } to this
+send State to this get two_cursors
 assert two_cursors.file.extra = [{ row = 0, col = 3, want = 3, anchor = { row = 0, col = 0 } }]
-emit Framed to this get cursors_frame
+send Framed to this get cursors_frame
 lit_parts = []
 loop o over cursors_frame.overlays
     loop span over o.spans
         if span.bg = [38, 79, 120], lit_parts += span.text
 assert lit_parts = ["foo", "foo"]
-emit TypeText { value = "z" } to this
-emit State to this get typed_twice
+send TypeText { value = "z" } to this
+send State to this get typed_twice
 assert typed_twice.file.lines[0] = "z bar z"
-emit HandleKey { name = "ctrl+z", text = "" } to this
-emit State to this get one_again
+send HandleKey { name = "ctrl+z", text = "" } to this
+send State to this get one_again
 assert one_again.file.lines[0] = "foo bar foo" and one_again.file.extra = null
-emit DeleteFile { path = "multi.code" } to files
+send DeleteFile { path = "multi.code" } to files
 
 | The bracket that matches the one at the cursor is lit, both of them.
-emit OpenFile { path = "edit.code" } to this
-emit HandleKey { name = "ctrl+g", text = "" } to this
-emit TypeText { value = "3:2" } to this
-emit HandleKey { name = "enter", text = "" } to this
-emit Framed to this get bracket_frame
+send OpenFile { path = "edit.code" } to this
+send HandleKey { name = "ctrl+g", text = "" } to this
+send TypeText { value = "3:2" } to this
+send HandleKey { name = "enter", text = "" } to this
+send Framed to this get bracket_frame
 matched = []
 loop o over bracket_frame.overlays
     loop span over o.spans
@@ -710,100 +710,100 @@ assert matched = ["(", ")"]
 
 | Word wrap (View > Word Wrap): a long line goes on in the rows below,
 | with no number of its own; again, it is off.
-emit WriteFile { path = "wide.code", content = "x = \"012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789\"\n" } to files
-emit OpenFile { path = "wide.code" } to this
-emit ContinuedRows to this get unwrapped
+send WriteFile { path = "wide.code", content = "x = \"012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789\"\n" } to files
+send OpenFile { path = "wide.code" } to this
+send ContinuedRows to this get unwrapped
 assert unwrapped.count = 0
-emit Run { command = "view.wordWrap" } to this
-emit State to this get wrapping
+send Run { command = "view.wordWrap" } to this
+send State to this get wrapping
 assert wrapping.settings["editor.wordWrap"] = "on"
-emit ContinuedRows to this get wrapped_rows
+send ContinuedRows to this get wrapped_rows
 assert wrapped_rows.count > 0
-emit HandleKey { name = "end", text = "" } to this
-emit Framed to this get wrap_end
+send HandleKey { name = "end", text = "" } to this
+send Framed to this get wrap_end
 assert wrap_end.cursor_row > 2
-emit Run { command = "view.wordWrap" } to this
-emit ContinuedRows to this get unwrapped_again
+send Run { command = "view.wordWrap" } to this
+send ContinuedRows to this get unwrapped_again
 assert unwrapped_again.count = 0
-emit DeleteFile { path = "wide.code" } to files
-emit DeleteFile { path = "edit.code" } to files
+send DeleteFile { path = "wide.code" } to files
+send DeleteFile { path = "edit.code" } to files
 
 | The mouse: a click puts the cursor there, a drag selects, a double click
 | the word, a triple the line, Alt+click adds a cursor, Shift+click
 | selects to it; the wheel scrolls; a click on a tab shows it, on the
 | explorer opens, on a menu title opens the menu, on an item runs it.
-emit WriteFile { path = "click.code", content = "alpha beta\ngamma delta\n" } to files
-emit OpenFile { path = "click.code" } to this
-emit ScreenSpot { part = "delta" } to this get delta_at
+send WriteFile { path = "click.code", content = "alpha beta\ngamma delta\n" } to files
+send OpenFile { path = "click.code" } to this
+send ScreenSpot { part = "delta" } to this get delta_at
 assert delta_at.row > 0
-emit Click { row = delta_at.row, col = delta_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
-emit Click { row = delta_at.row, col = delta_at.col, kind = "release", clicks = 1, alt = false, shift = false } to this
-emit State to this get clicked
+send Click { row = delta_at.row, col = delta_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
+send Click { row = delta_at.row, col = delta_at.col, kind = "release", clicks = 1, alt = false, shift = false } to this
+send State to this get clicked
 assert clicked.file.row = 1 and clicked.file.col = 6 and clicked.file.anchor = null and clicked.focus = "editor"
-emit ScreenSpot { part = "alpha" } to this get alpha_at
-emit Click { row = alpha_at.row, col = alpha_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
-emit Click { row = alpha_at.row, col = alpha_at.col + 10, kind = "drag", clicks = 1, alt = false, shift = false } to this
-emit Click { row = alpha_at.row, col = alpha_at.col + 10, kind = "release", clicks = 1, alt = false, shift = false } to this
-emit State to this get dragged
+send ScreenSpot { part = "alpha" } to this get alpha_at
+send Click { row = alpha_at.row, col = alpha_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
+send Click { row = alpha_at.row, col = alpha_at.col + 10, kind = "drag", clicks = 1, alt = false, shift = false } to this
+send Click { row = alpha_at.row, col = alpha_at.col + 10, kind = "release", clicks = 1, alt = false, shift = false } to this
+send State to this get dragged
 assert dragged.file.anchor = { row = 0, col = 0 } and dragged.file.row = 0 and dragged.file.col = 10
-emit Click { row = delta_at.row, col = delta_at.col - 4, kind = "press", clicks = 2, alt = false, shift = false } to this
-emit State to this get double_clicked
+send Click { row = delta_at.row, col = delta_at.col - 4, kind = "press", clicks = 2, alt = false, shift = false } to this
+send State to this get double_clicked
 assert double_clicked.file.anchor = { row = 1, col = 0 } and double_clicked.file.col = 5
-emit Click { row = alpha_at.row, col = alpha_at.col + 2, kind = "press", clicks = 3, alt = false, shift = false } to this
-emit State to this get triple_clicked
+send Click { row = alpha_at.row, col = alpha_at.col + 2, kind = "press", clicks = 3, alt = false, shift = false } to this
+send State to this get triple_clicked
 assert triple_clicked.file.anchor = { row = 0, col = 0 } and triple_clicked.file.row = 1 and triple_clicked.file.col = 0
-emit Click { row = alpha_at.row, col = alpha_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
-emit Click { row = delta_at.row, col = delta_at.col, kind = "press", clicks = 1, alt = true, shift = false } to this
-emit State to this get alt_clicked
+send Click { row = alpha_at.row, col = alpha_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
+send Click { row = delta_at.row, col = delta_at.col, kind = "press", clicks = 1, alt = true, shift = false } to this
+send State to this get alt_clicked
 assert alt_clicked.file.row = 1 and alt_clicked.file.col = 6 and alt_clicked.file.extra = [{ row = 0, col = 0, want = 0, anchor = null }]
-emit Click { row = alpha_at.row, col = alpha_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
-emit Click { row = delta_at.row, col = delta_at.col, kind = "press", clicks = 1, alt = false, shift = true } to this
-emit State to this get shift_clicked
+send Click { row = alpha_at.row, col = alpha_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
+send Click { row = delta_at.row, col = delta_at.col, kind = "press", clicks = 1, alt = false, shift = true } to this
+send State to this get shift_clicked
 assert shift_clicked.file.anchor = { row = 0, col = 0 } and shift_clicked.file.row = 1 and shift_clicked.file.col = 6 and shift_clicked.file.extra = null
 | The wheel scrolls the file under it.
 scroll_lines = []
 loop i over [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]
     scroll_lines += "row " + i
-emit Join { value = scroll_lines, separator = "\n" } to strings_lib get scroll_text
-emit WriteFile { path = "scroll.code", content = scroll_text.value } to files
-emit OpenFile { path = "scroll.code" } to this
-emit ScreenSpot { part = "row" } to this get row_two
+send Join { value = scroll_lines, separator = "\n" } to strings_lib get scroll_text
+send WriteFile { path = "scroll.code", content = scroll_text.value } to files
+send OpenFile { path = "scroll.code" } to this
+send ScreenSpot { part = "row" } to this get row_two
 assert row_two.row > 0
-emit HandleMouse { kind = "wheel", button = "down", row = row_two.row, col = row_two.col, shift = false, alt = false, ctrl = false, clicks = 1 } to this
-emit Framed to this
-emit State to this get wheeled
+send HandleMouse { kind = "wheel", button = "down", row = row_two.row, col = row_two.col, shift = false, alt = false, ctrl = false, clicks = 1 } to this
+send Framed to this
+send State to this get wheeled
 assert wheeled.file.top = 3
-emit HandleMouse { kind = "wheel", button = "up", row = row_two.row, col = row_two.col, shift = false, alt = false, ctrl = false, clicks = 1 } to this
-emit Framed to this
-emit State to this get wheeled_back
+send HandleMouse { kind = "wheel", button = "up", row = row_two.row, col = row_two.col, shift = false, alt = false, ctrl = false, clicks = 1 } to this
+send Framed to this
+send State to this get wheeled_back
 assert wheeled_back.file.top = 0
 | A click on a tab shows it.
-emit ScreenSpot { part = " click.code " } to this get tab_at
-emit Click { row = tab_at.row, col = tab_at.col + 2, kind = "press", clicks = 1, alt = false, shift = false } to this
-emit State to this get tab_clicked
+send ScreenSpot { part = " click.code " } to this get tab_at
+send Click { row = tab_at.row, col = tab_at.col + 2, kind = "press", clicks = 1, alt = false, shift = false } to this
+send State to this get tab_clicked
 assert tab_clicked.file.path = "click.code"
 | A click in the explorer opens what is there.
-emit ShowExplorer { focused = false } to this
-emit ScreenSpot { part = "   hello.code" } to this get tree_at
-emit Click { row = tree_at.row, col = tree_at.col + 3, kind = "press", clicks = 1, alt = false, shift = false } to this
-emit State to this get tree_clicked
+send ShowExplorer { focused = false } to this
+send ScreenSpot { part = "   hello.code" } to this get tree_at
+send Click { row = tree_at.row, col = tree_at.col + 3, kind = "press", clicks = 1, alt = false, shift = false } to this
+send State to this get tree_clicked
 assert tree_clicked.file.path = "hello.code"
 | A menu title opens its menu; an item runs; a click elsewhere closes.
-emit ScreenSpot { part = "View" } to this get view_at
-emit Click { row = 0, col = view_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
-emit State to this get menu_clicked
+send ScreenSpot { part = "View" } to this get view_at
+send Click { row = 0, col = view_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
+send State to this get menu_clicked
 assert menu_clicked.menu.index = 1
-emit Click { row = 10, col = 70, kind = "press", clicks = 1, alt = false, shift = false } to this
-emit State to this get menu_closed
+send Click { row = 10, col = 70, kind = "press", clicks = 1, alt = false, shift = false } to this
+send State to this get menu_closed
 assert menu_closed.menu = null
-emit Click { row = 0, col = 2, kind = "press", clicks = 1, alt = false, shift = false } to this
-emit ScreenSpot { part = "Go to Line" } to this get item_at
-emit Click { row = item_at.row, col = item_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
-emit State to this get item_clicked
+send Click { row = 0, col = 2, kind = "press", clicks = 1, alt = false, shift = false } to this
+send ScreenSpot { part = "Go to Line" } to this get item_at
+send Click { row = item_at.row, col = item_at.col, kind = "press", clicks = 1, alt = false, shift = false } to this
+send State to this get item_clicked
 assert item_clicked.menu = null and item_clicked.prompt.kind = "goto"
-emit HandleKey { name = "escape", text = "" } to this
-emit DeleteFile { path = "scroll.code" } to files
-emit DeleteFile { path = "click.code" } to files
+send HandleKey { name = "escape", text = "" } to this
+send DeleteFile { path = "scroll.code" } to files
+send DeleteFile { path = "click.code" } to files
 
-emit RemoveDir { path = "." } to prefs_fs
-emit RemoveDir { path = "." } to files
+send RemoveDir { path = "." } to prefs_fs
+send RemoveDir { path = "." } to files
