@@ -1498,7 +1498,8 @@ RunQuiet { command ∈ String, args ∈ Array of String } =>
     return Text { text = out.value as String }
 
 | The project's files, a path a line: ripgrep's list (it keeps to
-| .gitignore), else git's, else find's without the usual heavy folders.
+| .gitignore), else git's, else find's without the usual heavy folders;
+| in order of path, whichever it is.
 ProjectFiles =>
     send RunQuiet { command = "rg", args = ["--files", "--no-ignore-parent", "--sort", "path", "."] } to this get listed
     listing = listed.text
@@ -1506,7 +1507,7 @@ ProjectFiles =>
         send RunQuiet { command = "git", args = ["ls-files"] } to this get tracked
         listing = tracked.text
     if listing = ""
-        send RunQuiet { command = "find", args = [".", "-type", "f", "-not", "-path", "*/.git/*", "-not", "-path", "*/node_modules/*", "-not", "-path", "*/target/*"] } to this get walked
+        send RunQuiet { command = "sh", args = ["-c", "find . -type f -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/target/*' | LC_ALL=C sort"] } to this get walked
         listing = walked.text
     return Text { text = listing }
 
