@@ -119,7 +119,7 @@ ExplorerRows { pane ∈ Pane, nodes ∈ Array of Node, sel ∈ Number, top ∈ N
         style = "sidebar"
         text = ""
         if node ≠ null
-            send Label { node = node } to this get label
+            send Label { node = node } to tree_gene get label
             text = label.text
             if node.is_dir, style = "folder"
             if t + i = sel and focused, style = "selected_focus"
@@ -141,7 +141,7 @@ TerminalRows { pane ∈ Pane, screen ∈ TerminalScreen ∪ Null, focused ∈ Bo
             out += { row = 1 + pane.y + i, col = pane.x, spans = spans }
     if screen.scrolled > 0
         note = " ↑ " + screen.scrolled + " lines back "
-        send Length { value = note } to this get { value as note_size }
+        send Length { value = note } to length_gene get { value as note_size }
         out += { row = 1 + pane.y, col = pane.x + pane.width - note_size, spans = [{ text = note, style = "status" }] }
     view = PaneView { overlays = out }
     if focused and screen.cursor_visible
@@ -157,7 +157,7 @@ TabStrip { tabs ∈ Array of View, active ∈ Number, width ∈ Number, focused 
         send BaseName { path = tab.path } to this get tab_name
         label = " " + tab_name.name + " "
         if tab.dirty = true, label = label + "● "
-        send Length { value = label } to this get { value as size }
+        send Length { value = label } to length_gene get { value as size }
         labels += label
         sizes += size
     first = active
@@ -213,7 +213,7 @@ EditorView { pane ∈ Pane, buffer ∈ Buffer, focused ∈ Boolean, wrap ∈ Boo
             r = t
             loop
                 if r ≥ buffer.row, break
-                send Length { value = buffer.lines[r] } to this get { value as n }
+                send Length { value = buffer.lines[r] } to length_gene get { value as n }
                 send Pieces { size = n, width = tw } to this get rows_of
                 used += rows_of.count
                 r += 1
@@ -222,12 +222,12 @@ EditorView { pane ∈ Pane, buffer ∈ Buffer, focused ∈ Boolean, wrap ∈ Boo
             if used ≤ h, break
             t += 1
 
-    send Selection { buffer = buffer } to this get picked
+    send Selection { buffer = buffer } to editor_gene get picked
     extras = buffer.extra
     if extras = null, extras = []
     marks = []
     loop one over extras
-        send Selection { buffer = { row = one.row, col = one.col, anchor = one.anchor } } to this get theirs
+        send Selection { buffer = { row = one.row, col = one.col, anchor = one.anchor } } to editor_gene get theirs
         marks += { row = one.row, col = one.col, start = theirs.start, stop = theirs.stop, empty = theirs.empty }
     send BracketPair { lines = buffer.lines, row = buffer.row, col = buffer.col } to this get pair
 
@@ -247,7 +247,7 @@ EditorView { pane ∈ Pane, buffer ∈ Buffer, focused ∈ Boolean, wrap ∈ Boo
         if i ≥ h, break
         line = buffer.lines[r]
         if line = null, break
-        send Length { value = line } to this get { value as line_size }
+        send Length { value = line } to length_gene get { value as line_size }
         pieces = 1
         if wrap
             send Pieces { size = line_size, width = tw } to this get rows_of
@@ -340,7 +340,7 @@ HitTest { state ∈ IdeState, row ∈ Number, col ∈ Number } =>
                 if area.id = state.current and state.file ≠ null, buffer = state.file
                 wrap = state.settings["editor.wordWrap"] = "on"
                 send EditorView { pane = pane, buffer = buffer, focused = focused, wrap = wrap } to this get drawn
-                send Length { value = drawn.map } to this get { value as shown }
+                send Length { value = drawn.map } to length_gene get { value as shown }
                 if shown = 0, return hit + { kind = "editor", line = 0, col = 0 }
                 at = row - drawn.y0
                 spot = drawn.map[at]
@@ -348,7 +348,7 @@ HitTest { state ∈ IdeState, row ∈ Number, col ∈ Number } =>
                 if at ≥ shown
                     spot = drawn.map[shown - 1]
                     past = true
-                send Length { value = buffer.lines[spot.r] } to this get { value as size }
+                send Length { value = buffer.lines[spot.r] } to length_gene get { value as size }
                 c = spot.s + col - drawn.x0
                 if c < spot.s, c = spot.s
                 if not spot.last and c ≥ spot.s + drawn.tw, c = spot.s + drawn.tw - 1
@@ -409,7 +409,7 @@ BracketPair { lines ∈ Array of String, row ∈ Number, col ∈ Number } =>
         if seen > 2000, return none
         text = lines[r]
         if text = null, return none
-        send Length { value = text } to this get { value as size }
+        send Length { value = text } to length_gene get { value as size }
         loop
             if c < 0 or c ≥ size, break
             here = text[c]
@@ -423,7 +423,7 @@ BracketPair { lines ∈ Array of String, row ∈ Number, col ∈ Number } =>
         if r < 0, return none
         c = 0
         if step < 0 and lines[r] ≠ null
-            send Length { value = lines[r] } to this get { value as above }
+            send Length { value = lines[r] } to length_gene get { value as above }
             c = above - 1
 
 | Ctrl+P's list, under the menu bar: the files that match, the one Enter
@@ -471,7 +471,7 @@ WelcomeView { pane ∈ Pane } =>
 | left; where the cursor is and the language on the right.
 StatusBar { width ∈ Number, row ∈ Number, message ∈ String, prompt ∈ Prompt ∪ Null, buffer ∈ Buffer ∪ Null } =>
     if prompt ≠ null
-        send Length { value = prompt.label + prompt.text } to this get { value as typed }
+        send Length { value = prompt.label + prompt.text } to length_gene get { value as typed }
         return Status {
             overlays = [{ row = row, col = 0, spans = [{ text = " " + prompt.label + prompt.text, width = width, style = "prompt" }] }]
             cursor_col = 1 + typed
@@ -482,7 +482,7 @@ StatusBar { width ∈ Number, row ∈ Number, message ∈ String, prompt ∈ Pro
         if buffer.path[length - 5, length) = ".code", language = "code"
         if buffer.path[length - 5, length) = ".json", language = "JSON"
         right = "Ln " + (buffer.row + 1) + ", Col " + (buffer.col + 1) + "    " + language + "  "
-    send Length { value = right } to this get { value as right_size }
+    send Length { value = right } to length_gene get { value as right_size }
     right_width = 34
     if right_size > right_width, right_width = right_size
     style = "status"
@@ -498,9 +498,9 @@ Placement { state ∈ IdeState } =>
     panes = []
     loop i, group over state.groups
         panes += { id = i, slot = group.slot }
-    send Length { value = panes } to this get { value as count }
+    send Length { value = panes } to length_gene get { value as count }
     if count = 0, panes = [{ id = -1, slot = "c" }]
-    send Layout { width = state.cols, height = state.rows - 2, panes = panes, sizes = state.sizes } to this get placed
+    send Layout { width = state.cols, height = state.rows - 2, panes = panes, sizes = state.sizes } to layout_gene get placed
     return Placement { placed = placed.panes as Array of Area }
 
 | One group in its place: the line down its left edge (unless it is at the
@@ -548,7 +548,7 @@ Frame { state ∈ IdeState, placement ∈ { placed ∈ Array of Area, … }, scr
     if state.file ≠ null
         title = title + " — " + state.file.path
         if state.file.dirty, title = title + " ●"
-    send MenuBar { width = state.cols, open = state.menu, title = title } to this get bar
+    send MenuBar { width = state.cols, open = state.menu, title = title } to menu_gene get bar
     overlays = bar.overlays
 
     tree_top = state.tree_top
@@ -583,7 +583,7 @@ Frame { state ∈ IdeState, placement ∈ { placed ∈ Array of Area, … }, scr
         overlays = overlays + quick.overlays
 
     if state.menu ≠ null
-        send Dropdown { open = state.menu, labels = state.keytable.labels } to this get dropdown
+        send Dropdown { open = state.menu, labels = state.keytable.labels } to menu_gene get dropdown
         overlays = overlays + dropdown.overlays
         cursor_row = null
 

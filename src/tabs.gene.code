@@ -62,7 +62,7 @@ FindTab { groups ∈ Array of Group, current ∈ Number, path ∈ String, store 
 OpenIn { groups ∈ Array of Group, slot ∈ String, buffer ∈ View } =>
     send GroupAt { groups = groups, slot = slot } to this get at
     if at.index < 0
-        send Length { value = groups } to this get { value as count }
+        send Length { value = groups } to length_gene get { value as count }
         return Groups { groups = groups + [{ slot = slot, tabs = [buffer], active = 0 }], current = count }
     send FindTab { groups = groups, current = at.index, path = buffer.path, store = buffer.store } to this get found
     group = groups[at.index]
@@ -76,7 +76,7 @@ OpenIn { groups ∈ Array of Group, slot ∈ String, buffer ∈ View } =>
 StepTab { groups ∈ Array of Group, current ∈ Number, step ∈ Number } =>
     group = groups[current]
     if group = null, return Groups { groups = groups, current = current }
-    send Length { value = group.tabs } to this get { value as count }
+    send Length { value = group.tabs } to length_gene get { value as count }
     at = group.active + step
     if at < 0, at = count - 1
     if at ≥ count, at = 0
@@ -96,7 +96,7 @@ CloseTab { groups ∈ Array of Group, current ∈ Number } =>
     if group = null, return Groups { groups = groups, current = current }
     at = group.active
     tabs = group.tabs[0, at) + group.tabs(at, length)
-    send Length { value = tabs } to this get { value as left }
+    send Length { value = tabs } to length_gene get { value as left }
     if left = 0
         rest = groups[0, current) + groups(current, length)
         send Refocus { groups = rest } to this get next
@@ -111,7 +111,7 @@ CloseAt { groups ∈ Array of Group, current ∈ Number, group ∈ Number, tab �
     held = groups[group]
     if held = null, return Groups { groups = groups, current = current }
     tabs = held.tabs[0, tab) + held.tabs(tab, length)
-    send Length { value = tabs } to this get { value as left }
+    send Length { value = tabs } to length_gene get { value as left }
     if left = 0
         rest = groups[0, group) + groups(group, length)
         focus_on = current

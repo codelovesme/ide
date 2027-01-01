@@ -202,11 +202,11 @@ UseOrganelles { from ∈ String } =>
     procs = linked.process
     control_server = linked.control
     control_json = linked.json
-    send LengthUses { strings = linked.strings, arrays = linked.arrays } to this
-    send SettingsUses { json = linked.json } to this
-    send KeysUses { json = linked.json, strings = linked.strings } to this
-    send EditorUses { texts = linked.strings } to this
-    send RenderUses { texts = linked.strings, colours = linked.syntax } to this
+    send LengthUses { strings = linked.strings, arrays = linked.arrays } to length_gene
+    send SettingsUses { json = linked.json } to settings_gene
+    send KeysUses { json = linked.json, strings = linked.strings } to keys_gene
+    send EditorUses { texts = linked.strings } to editor_gene
+    send RenderUses { texts = linked.strings, colours = linked.syntax } to render_gene
     send LinkClipboard { from = from } to this
     return linked
 
@@ -288,7 +288,7 @@ KeyReleased { name ∈ String, … } =>
     target ∈ Number ∪ Null = null
     if name = "space" or name = "ctrl+space" or name = "left_control" or name = "ctrl+left_control" or name = "right_control" or name = "ctrl+right_control" or name = "escape", target = voice_terminal
     if target = null and focus = "terminal"
-        send Active { groups = groups, current = current } to this get shown
+        send Active { groups = groups, current = current } to tabs_gene get shown
         if shown.buffer ≠ null, target = shown.buffer.id
     if target ≠ null, send Type { id = target, name = name, text = "", event = "release" } to shells
     if name = "escape", voice_terminal = null
@@ -317,7 +317,7 @@ TerminalExited { id ∈ Number, code ∈ Number, … } =>
     send FindTerminal { id = id } to this get where
     if where.group ≥ 0
         send Stash to this
-        send CloseAt { groups = groups, current = current, group = where.group, tab = where.tab } to this get closed
+        send CloseAt { groups = groups, current = current, group = where.group, tab = where.tab } to tabs_gene get closed
         groups = closed.groups
         current = closed.current
         send Unstash to this
@@ -347,13 +347,13 @@ HandleMouse { kind ∈ String, button ∈ String, row ∈ Number, col ∈ Number
         drag_from = null
         return Handled
     if kind = "press" and (menu ≠ null or row = 0)
-        send MenuAt { open = menu, row = row, col = col } to this get on_menu
+        send MenuAt { open = menu, row = row, col = col } to menu_gene get on_menu
         menu = null
         if on_menu.index ≥ 0, menu = { index = on_menu.index, item = 0 }
         if on_menu.command ≠ null, send Run { command = on_menu.command } to this
         return Handled
     send State to this get state
-    send HitTest { state = state, row = row, col = col } to this get hit
+    send HitTest { state = state, row = row, col = col } to render_gene get hit
     if hit.group < 0, return Ignored
     if kind = "wheel"
         if button ≠ "up" and button ≠ "down", return Ignored
@@ -363,10 +363,10 @@ HandleMouse { kind ∈ String, button ∈ String, row ∈ Number, col ∈ Number
         if focus = "editor" and file ≠ null
             loop n over [1, 2, 3]
                 if file ≠ null
-                    send Edit { buffer = file, name = step_key, text = "", page = editor_page } to this get scrolled
+                    send Edit { buffer = file, name = step_key, text = "", page = editor_page } to editor_gene get scrolled
                     file = scrolled.buffer as File
         if focus = "terminal"
-            send Active { groups = groups, current = current } to this get shown
+            send Active { groups = groups, current = current } to tabs_gene get shown
             if shown.buffer = null, return Ignored
             scroll_id = shown.buffer.id
             back = terminal_scrolls["$scroll_id"]
@@ -410,15 +410,15 @@ HandleMouse { kind ∈ String, button ∈ String, row ∈ Number, col ∈ Number
         return Handled
     file = file + { row = here.row, col = here.col, want = here.col, anchor = null, extra = null }
     if clicks = 2
-        send SelectNext { buffer = file } to this get word
+        send SelectNext { buffer = file } to editor_gene get word
         file = word.buffer as File
         drag_from = null
     if clicks = 3
-        send Length { value = file.lines } to this get { value as count }
+        send Length { value = file.lines } to length_gene get { value as count }
         file = file + { anchor = { row = here.row, col = 0 } }
         if here.row < count - 1, file = file + { row = here.row + 1, col = 0, want = 0 }
         if here.row = count - 1
-            send Length { value = file.lines[here.row] } to this get { value as size }
+            send Length { value = file.lines[here.row] } to length_gene get { value as size }
             file = file + { col = size, want = size }
         drag_from = null
     return Handled
@@ -436,14 +436,14 @@ HandleKey { name ∈ String, text ∈ String, event ∈ String ∪ Null } =>
         send PromptKey { name = name, text = text } to this
         return Handled
     if menu ≠ null
-        send MenuKey { open = menu, name = name } to this get chosen
+        send MenuKey { open = menu, name = name } to menu_gene get chosen
         menu = chosen.open
         if chosen.command ≠ null, send Run { command = chosen.command } to this
         return Handled
     | A terminal gets every key but the few commands that skip the shell,
     | so Ctrl+C, Ctrl+E, Ctrl+W… are the shell's, as in VS Code.
     if focus = "terminal"
-        send Keymap { name = name, pending = "", table = keytable } to this get for_shell
+        send Keymap { name = name, pending = "", table = keytable } to keys_gene get for_shell
         skip = settings["terminal.integrated.commandsToSkipShell"] as Array of String
         runs = false
         command = for_shell.command
@@ -457,7 +457,7 @@ HandleKey { name ∈ String, text ∈ String, event ∈ String ∪ Null } =>
         if runs and command ∈ String
             send Run { command = command } to this
             return Handled
-        send Active { groups = groups, current = current } to this get shown
+        send Active { groups = groups, current = current } to tabs_gene get shown
         | A key typed brings the terminal back to its live screen.
         if shown.buffer = null, return Handled
         live_id = shown.buffer.id
@@ -465,10 +465,10 @@ HandleKey { name ∈ String, text ∈ String, event ∈ String ∪ Null } =>
         if name = "ctrl+space" or name = "ctrl+shift+space", voice_terminal = shown.buffer.id
         send Type { id = shown.buffer.id, name = name, text = text, event = event } to shells
         return Typed
-    send Keymap { name = name, pending = chord, table = keytable } to this get bound
+    send Keymap { name = name, pending = chord, table = keytable } to keys_gene get bound
     chord = bound.pending
     if chord ≠ ""
-        send KeyLabel { key = chord } to this get pressed
+        send KeyLabel { key = chord } to keys_gene get pressed
         message = "(" + pressed.text + ") was pressed. Waiting for the second key of the chord…"
         return Handled
     command = bound.command
@@ -497,12 +497,12 @@ Run { command ∈ String } =>
         step = 1
         if command = "tab.previous", step = -1
         send Stash to this
-        send StepTab { groups = groups, current = current, step = step } to this get stepped
+        send StepTab { groups = groups, current = current, step = step } to tabs_gene get stepped
         groups = stepped.groups
         send Unstash to this
     if command = "editor.split" and file ≠ null
         send Stash to this
-        send SplitGroups { groups = groups, current = current, buffer = file } to this get split_up
+        send SplitGroups { groups = groups, current = current, buffer = file } to tabs_gene get split_up
         groups = split_up.groups
         current = split_up.current
         send Unstash to this
@@ -519,8 +519,8 @@ Run { command ∈ String } =>
         if file = null, message = "That works in a file — open one first"
         if file ≠ null and command = "edit.goToLine", prompt = { kind = "goto", label = "Go to line (12, or 12:5): ", text = "" }
         if file ≠ null and command = "edit.replace"
-            send SelectedText { buffer = file } to this get picked
-            send IndexIn { text = picked.text, part = "\n", from = 0 } to this get several
+            send SelectedText { buffer = file } to editor_gene get picked
+            send IndexIn { text = picked.text, part = "\n", from = 0 } to editor_gene get several
             first = ""
             if several.value < 0, first = picked.text
             prompt = { kind = "replace_find", label = "Replace — find: ", text = first }
@@ -552,7 +552,7 @@ Run { command ∈ String } =>
     if command = "edit.undo" and focus = "editor", send Undo to this
     if command = "edit.redo" and focus = "editor", send Redo to this
     if command = "terminal.scrollUp" or command = "terminal.scrollDown"
-        send Active { groups = groups, current = current } to this get scrolling
+        send Active { groups = groups, current = current } to tabs_gene get scrolling
         if scrolling.buffer ≠ null and scrolling.buffer.kind = "terminal"
             scroll_id = scrolling.buffer.id
             back = terminal_scrolls["$scroll_id"]
@@ -575,9 +575,9 @@ MoveCurrent { into ∈ String } =>
     if slot_known[into] ≠ true
         message = "Error: no place called \"" + into + "\" — l r t b c tl tr bl br"
         return Failed
-    send Active { groups = groups, current = current } to this get moving
+    send Active { groups = groups, current = current } to tabs_gene get moving
     send Stash to this
-    send MoveTab { groups = groups, current = current, into = into } to this get moved
+    send MoveTab { groups = groups, current = current, into = into } to tabs_gene get moved
     groups = moved.groups
     current = moved.current
     send Unstash to this
@@ -591,7 +591,7 @@ MoveCurrent { into ∈ String } =>
 | The explorer shown — its tab again if it is open, else a new one in the
 | slot it was last in — and, when `focused`, given the keys.
 ShowExplorer { focused ∈ Boolean } =>
-    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to this get where
+    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to tabs_gene get where
     if where.group ≥ 0
         if focused, send Reveal { group = where.group, tab = where.tab } to this
         return Shown
@@ -602,10 +602,10 @@ ShowExplorer { focused ∈ Boolean } =>
     return Shown
 
 HideExplorer =>
-    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to this get where
+    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to tabs_gene get where
     if where.group < 0, return Nothing
     send Stash to this
-    send CloseAt { groups = groups, current = current, group = where.group, tab = where.tab } to this get closed
+    send CloseAt { groups = groups, current = current, group = where.group, tab = where.tab } to tabs_gene get closed
     groups = closed.groups
     current = closed.current
     send Unstash to this
@@ -618,7 +618,7 @@ PlaceExplorer { slot ∈ String } =>
     location = "left"
     if slot = "r", location = "right"
     send StoreSetting { key = "workbench.sideBar.location", value = location } to this
-    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to this get where
+    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to tabs_gene get where
     if where.group < 0, return Placed
     send Reveal { group = where.group, tab = where.tab } to this
     send MoveCurrent { into = slot } to this
@@ -634,7 +634,7 @@ Reveal { group ∈ Number, tab ∈ Number } =>
     return Revealed
 
 FocusGroupAt { index ∈ Number } =>
-    send Length { value = groups } to this get { value as open_groups }
+    send Length { value = groups } to length_gene get { value as open_groups }
     if index < 0 or index ≥ open_groups, return Nothing
     send Stash to this
     current = index
@@ -643,7 +643,7 @@ FocusGroupAt { index ∈ Number } =>
 
 | The group in `slot` focused, if there is one.
 FocusSlot { slot ∈ String } =>
-    send GroupAt { groups = groups, slot = slot } to this get at
+    send GroupAt { groups = groups, slot = slot } to tabs_gene get at
     if at.index < 0, return Nothing
     send FocusGroupAt { index = at.index } to this
     return Focused
@@ -652,9 +652,9 @@ FocusSlot { slot ∈ String } =>
 FocusNext =>
     order = []
     loop slot over slot_names
-        send GroupAt { groups = groups, slot = slot } to this get at
+        send GroupAt { groups = groups, slot = slot } to tabs_gene get at
         if at.index ≥ 0, order += at.index
-    send Length { value = order } to this get { value as count }
+    send Length { value = order } to length_gene get { value as count }
     if count = 0, return Nothing
     next = order[0]
     loop i, index over order
@@ -694,8 +694,8 @@ ResizeEdge { direction ∈ String } =>
 | Ctrl+`: a terminal — the first one if there is none (terminal.location); the
 | keys back to the files if a terminal has them; else to the terminal.
 ToggleTerminal =>
-    send Terminals { groups = groups } to this get open_terminals
-    send Length { value = open_terminals.ids } to this get { value as count }
+    send Terminals { groups = groups } to tabs_gene get open_terminals
+    send Length { value = open_terminals.ids } to length_gene get { value as count }
     if count = 0
         send NewTerminal { slot = "" } to this
         return Toggled
@@ -759,7 +759,7 @@ PromptKey { name ∈ String, text ∈ String } =>
             chosen = asked.matches[asked.sel]
             if chosen ≠ null, send OpenFile { path = chosen } to this
             return Answered
-        send Length { value = asked.matches } to this get { value as listed }
+        send Length { value = asked.matches } to length_gene get { value as listed }
         sel = asked.sel
         if name = "down" and sel < listed - 1, sel += 1
         if name = "up" and sel > 0, sel = sel - 1
@@ -844,7 +844,7 @@ OpenFolder { path ∈ String } =>
     if listing ∈ Exception
         message = "Error: " + listing.message
         return Failed { reason = message }
-    send Children { entries = listing.entries as Entries, parent = "", depth = 0 } to this get kids
+    send Children { entries = listing.entries as Entries, parent = "", depth = 0 } to tree_gene get kids
     folder = configured.base_path as String
     tree = kids.nodes
     tree_sel = 0
@@ -857,17 +857,17 @@ OpenFolder { path ∈ String } =>
         tabs = []
         loop tab over group.tabs
             if tab.kind ≠ "file", tabs += tab
-        send Length { value = tabs } to this get { value as left }
+        send Length { value = tabs } to length_gene get { value as left }
         if left > 0, kept += group + { tabs = tabs, active = 0 }
     groups = kept
     current = 0
     send Unstash to this
-    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to this get explorer_at
+    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to tabs_gene get explorer_at
     if explorer_at.group ≥ 0, send Reveal { group = explorer_at.group, tab = explorer_at.tab } to this
     return Opened { folder = folder }
 
 TreeKey { name ∈ String } =>
-    send Length { value = tree } to this get { value as count }
+    send Length { value = tree } to length_gene get { value as count }
     if count = 0, return Handled
     tree_picked = true
     if name = "down" and tree_sel < count - 1, tree_sel += 1
@@ -887,16 +887,16 @@ TreeKey { name ∈ String } =>
         if listing ∈ Exception
             message = "Error: " + listing.message
             return Handled
-        send Children { entries = listing.entries as Entries, parent = node.path, depth = node.depth + 1 } to this get kids
-        send Expand { nodes = tree, index = tree_sel, children = kids.nodes } to this get grown
+        send Children { entries = listing.entries as Entries, parent = node.path, depth = node.depth + 1 } to tree_gene get kids
+        send Expand { nodes = tree, index = tree_sel, children = kids.nodes } to tree_gene get grown
         tree = grown.nodes
         return Handled
     if node.is_dir and node.open and (name = "enter" or name = "left")
-        send Collapse { nodes = tree, index = tree_sel } to this get shrunk
+        send Collapse { nodes = tree, index = tree_sel } to tree_gene get shrunk
         tree = shrunk.nodes
         return Handled
     if name = "left"
-        send Parent { nodes = tree, index = tree_sel } to this get up
+        send Parent { nodes = tree, index = tree_sel } to tree_gene get up
         tree_sel = up.index
         return Handled
     if not node.is_dir and (name = "enter" or name = "space")
@@ -909,7 +909,7 @@ TreeKey { name ∈ String } =>
 | Where a file opens: the focused group when it shows a file, else the
 | center.
 EditorSlot =>
-    send Active { groups = groups, current = current } to this get shown
+    send Active { groups = groups, current = current } to tabs_gene get shown
     if shown.buffer ≠ null and shown.buffer.kind = "file", return Slot { slot = groups[current].slot }
     return Slot { slot = "c" }
 
@@ -918,7 +918,7 @@ EditorSlot =>
 OpenFile { path ∈ String } =>
     send RestorePane { kind = "file" } to this
     send Stash to this
-    send FindView { groups = groups, path = path, store = "workspace" } to this get found
+    send FindView { groups = groups, path = path, store = "workspace" } to tabs_gene get found
     if found.group ≥ 0
         send Reveal { group = found.group, tab = found.tab } to this
         return Opened
@@ -951,17 +951,17 @@ QuickOpen =>
 QuickMatches { files ∈ Array of String as paths, query ∈ String, most ∈ Number } =>
     send Lower { value = query } to texts get lowered
     want = lowered.value as String
-    send Length { value = want } to this get { value as want_size }
+    send Length { value = want } to length_gene get { value as want_size }
     named = []
     inside = []
     spread = []
     loop path over paths
         send Lower { value = path } to texts get low
         here = low.value as String
-        send IndexIn { text = here, part = want, from = 0 } to this get has
+        send IndexIn { text = here, part = want, from = 0 } to editor_gene get has
         if has.value ≥ 0
-            send BaseName { path = here } to this get own
-            send IndexIn { text = own.name, part = want, from = 0 } to this get named_has
+            send BaseName { path = here } to render_gene get own
+            send IndexIn { text = own.name, part = want, from = 0 } to editor_gene get named_has
             if named_has.value ≥ 0, named += path
             if named_has.value < 0, inside += path
         if has.value < 0
@@ -970,7 +970,7 @@ QuickMatches { files ∈ Array of String as paths, query ∈ String, most ∈ Nu
             i = 0
             loop
                 if i ≥ want_size, break
-                send IndexIn { text = here, part = want[i, i + 1), from = at } to this get spot
+                send IndexIn { text = here, part = want[i, i + 1), from = at } to editor_gene get spot
                 if spot.value < 0
                     fits = false
                     break
@@ -979,7 +979,7 @@ QuickMatches { files ∈ Array of String as paths, query ∈ String, most ∈ Nu
             if fits, spread += path
     out = []
     loop path over named + inside + spread
-        send Length { value = out } to this get { value as taken }
+        send Length { value = out } to length_gene get { value as taken }
         if taken ≥ most, break
         out += path
     return Matches { paths = out }
@@ -990,8 +990,8 @@ FindStart =>
     if file = null
         message = "Find works in a file — open one first"
         return Nothing
-    send SelectedText { buffer = file } to this get picked
-    send IndexIn { text = picked.text, part = "\n", from = 0 } to this get several
+    send SelectedText { buffer = file } to editor_gene get picked
+    send IndexIn { text = picked.text, part = "\n", from = 0 } to editor_gene get several
     first = ""
     if several.value < 0, first = picked.text
     prompt = { kind = "find", label = "Find: ", text = first }
@@ -1004,7 +1004,7 @@ FindStart =>
 | match is selected, the cursor at its end; the box says which of how many.
 FindGo { query ∈ String, step ∈ Number } =>
     if file = null or prompt = null, return Nothing
-    send Selection { buffer = file } to this get picked
+    send Selection { buffer = file } to editor_gene get picked
     from = picked.start
     if query = ""
         file = file + { anchor = null }
@@ -1012,20 +1012,20 @@ FindGo { query ∈ String, step ∈ Number } =>
         return Found
     send Lower { value = query } to texts get lowered
     want = lowered.value as String
-    send Length { value = want } to this get { value as size }
+    send Length { value = want } to length_gene get { value as size }
     found = []
     loop r, line over file.lines
         send Lower { value = line } to texts get low
         low_line = low.value as String
         at = 0
         loop
-            send IndexIn { text = low_line, part = want, from = at } to this get spot
+            send IndexIn { text = low_line, part = want, from = at } to editor_gene get spot
             if spot.value < 0, break
             found += { row = r, col = spot.value }
             at = spot.value + size
-        send Length { value = found } to this get { value as so_far }
+        send Length { value = found } to length_gene get { value as so_far }
         if so_far ≥ 1000, break
-    send Length { value = found } to this get { value as count }
+    send Length { value = found } to length_gene get { value as count }
     if count = 0
         file = file + { anchor = null, row = from.row, col = from.col, want = from.col }
         prompt = prompt + { label = "Find (no results): " }
@@ -1050,7 +1050,7 @@ WholeNumber { text ∈ String } =>
     digits = { "0" = 0, "1" = 1, "2" = 2, "3" = 3, "4" = 4, "5" = 5, "6" = 6, "7" = 7, "8" = 8, "9" = 9 }
     send Trim { value = text } to texts get trimmed
     written = trimmed.value as String
-    send Length { value = written } to this get { value as size }
+    send Length { value = written } to length_gene get { value as size }
     if size = 0, return Whole { value = -1 }
     n = 0
     i = 0
@@ -1072,14 +1072,14 @@ GoToLine { text ∈ String } =>
     if line_no.value < 1
         message = "Not a line number: " + text
         return Nothing
-    send Length { value = file.lines } to this get { value as count }
+    send Length { value = file.lines } to length_gene get { value as count }
     row = line_no.value - 1
     if row > count - 1, row = count - 1
     col = 0
     if asked[1] ≠ null
         send WholeNumber { text = asked[1] } to this get col_no
         if col_no.value ≥ 1, col = col_no.value - 1
-    send Length { value = file.lines[row] } to this get { value as size }
+    send Length { value = file.lines[row] } to length_gene get { value as size }
     if col > size, col = size
     file = file + { row = row, col = col, want = col, anchor = null, extra = null }
     return Went
@@ -1093,7 +1093,7 @@ ReplaceAll { find ∈ String, put ∈ String } =>
         return Refused
     send Lower { value = find } to texts get lowered
     want = lowered.value as String
-    send Length { value = want } to this get { value as size }
+    send Length { value = want } to length_gene get { value as size }
     lines = []
     count = 0
     loop line over file.lines
@@ -1102,7 +1102,7 @@ ReplaceAll { find ∈ String, put ∈ String } =>
         out = ""
         at = 0
         loop
-            send IndexIn { text = low_line, part = want, from = at } to this get spot
+            send IndexIn { text = low_line, part = want, from = at } to editor_gene get spot
             if spot.value < 0, break
             out = out + line[at, spot.value) + put
             at = spot.value + size
@@ -1114,7 +1114,7 @@ ReplaceAll { find ∈ String, put ∈ String } =>
     undo += { lines = file.lines, row = file.row, col = file.col }
     redo = []
     last_edit = ""
-    send Length { value = lines[file.row] } to this get { value as here }
+    send Length { value = lines[file.row] } to length_gene get { value as here }
     col = file.col
     if col > here, col = here
     file = file + { lines = lines, col = col, want = col, anchor = null, extra = null, dirty = true }
@@ -1124,7 +1124,7 @@ ReplaceAll { find ∈ String, put ∈ String } =>
 | `buffer` shown in the group in `slot`, in its tab, and focused.
 Show { buffer ∈ View, slot ∈ String } =>
     send Stash to this
-    send OpenIn { groups = groups, slot = slot, buffer = buffer } to this get opened_tab
+    send OpenIn { groups = groups, slot = slot, buffer = buffer } to tabs_gene get opened_tab
     groups = opened_tab.groups
     current = opened_tab.current
     send Unstash to this
@@ -1134,14 +1134,14 @@ Show { buffer ∈ View, slot ∈ String } =>
 Stash =>
     if file = null, return Nothing
     send NoteSpot to this
-    send PutActive { groups = groups, current = current, buffer = file + { undo = undo, redo = redo } } to this get put
+    send PutActive { groups = groups, current = current, buffer = file + { undo = undo, redo = redo } } to tabs_gene get put
     groups = put.groups
     return Stashed
 
 | What the focused group shows decides what has the keys; a file is taken
 | out of its tab to be worked on.
 Unstash =>
-    send Active { groups = groups, current = current } to this get shown
+    send Active { groups = groups, current = current } to tabs_gene get shown
     view = shown.buffer
     file = null
     undo = []
@@ -1159,7 +1159,7 @@ Unstash =>
     return Unstashed
 
 ShowShortcuts =>
-    send Shortcuts { table = keytable } to this get help
+    send Shortcuts { table = keytable } to keys_gene get help
     send EditorSlot to this get into
     send Show { buffer = { kind = "file", path = "Keyboard Shortcuts", store = "help", lines = help.lines, row = 0, col = 0, want = 0, top = 0, left = 0, dirty = false, readonly = true }, slot = into.slot } to this
     return Shown
@@ -1170,7 +1170,7 @@ EditorKey { name ∈ String, text ∈ String } =>
     | pastes over it — not keybindings, so the shell's
     | Ctrl+C stay theirs.
     if name = "ctrl+c" or name = "ctrl+x"
-        send SelectedText { buffer = file } to this get picked
+        send SelectedText { buffer = file } to editor_gene get picked
         if picked.text = ""
             message = "Nothing is selected — Shift+arrows or Ctrl+A select"
             return Refused
@@ -1178,15 +1178,15 @@ EditorKey { name ∈ String, text ∈ String } =>
         if name = "ctrl+c", return Copied
     edited = null
     if name = "ctrl+x"
-        send DeleteSelection { buffer = file } to this get cut
+        send DeleteSelection { buffer = file } to editor_gene get cut
         edited = cut
     if name = "ctrl+v"
         send PasteText to this get pasted
         if pasted.text = "", return Nothing
-        send InsertText { buffer = file, text = pasted.text } to this get put_in
+        send InsertText { buffer = file, text = pasted.text } to editor_gene get put_in
         edited = put_in
     if edited = null
-        send EditAll { buffer = file, name = name, text = text, page = editor_page } to this get keyed
+        send EditAll { buffer = file, name = name, text = text, page = editor_page } to editor_gene get keyed
         edited = keyed
     if edited ∈ Exception
         message = "Error: " + edited.message
@@ -1203,7 +1203,7 @@ EditorKey { name ∈ String, text ∈ String } =>
     if text ≠ "" and text ≠ " ", kind = "type"
     if not (kind = "type" and last_edit = "type")
         undo += { lines = file.lines, row = file.row, col = file.col }
-        send Length { value = undo } to this get { value as kept }
+        send Length { value = undo } to length_gene get { value as kept }
         if kept > max_undo, undo = undo[1, length)
     redo = []
     last_edit = kind
@@ -1220,7 +1220,7 @@ SetLines { lines ∈ Array of String } =>
     return Changed
 
 Undo =>
-    send Length { value = undo } to this get { value as count }
+    send Length { value = undo } to length_gene get { value as count }
     if file = null or count = 0, return Nothing
     redo += { lines = file.lines, row = file.row, col = file.col }
     file = file + undo[count - 1] + { dirty = true, anchor = null, extra = null }
@@ -1230,7 +1230,7 @@ Undo =>
     return Undone
 
 Redo =>
-    send Length { value = redo } to this get { value as count }
+    send Length { value = redo } to length_gene get { value as count }
     if file = null or count = 0, return Nothing
     undo += { lines = file.lines, row = file.row, col = file.col }
     file = file + redo[count - 1] + { dirty = true, anchor = null, extra = null }
@@ -1281,7 +1281,7 @@ SaveAll =>
     return Saved
 
 RequestClose =>
-    send Active { groups = groups, current = current } to this get shown
+    send Active { groups = groups, current = current } to tabs_gene get shown
     if shown.buffer = null, return Nothing
     if shown.buffer.kind = "terminal", send Close { id = shown.buffer.id } to shells
     if shown.buffer.kind = "explorer"
@@ -1296,7 +1296,7 @@ RequestClose =>
 | The focused tab closed; its group goes when it was the last one there.
 CloseFile =>
     send Stash to this
-    send CloseTab { groups = groups, current = current } to this get closed
+    send CloseTab { groups = groups, current = current } to tabs_gene get closed
     groups = closed.groups
     current = closed.current
     send Unstash to this
@@ -1305,7 +1305,7 @@ CloseFile =>
 RequestQuit =>
     send Stash to this
     send WithHidden to this get everything
-    send Unsaved { groups = everything.groups } to this get unsaved
+    send Unsaved { groups = everything.groups } to tabs_gene get unsaved
     if unsaved.count = 1
         prompt = { kind = "quit", label = "Save changes to " + unsaved.first + " before exit? (y / n / Escape) ", text = "" }
         return Asked
@@ -1318,7 +1318,7 @@ RequestQuit =>
 Quit =>
     running = false
     send WithHidden to this get everything
-    send Terminals { groups = everything.groups } to this get open_terminals
+    send Terminals { groups = everything.groups } to tabs_gene get open_terminals
     loop id over open_terminals.ids
         | One whose program just ended is closed already.
         send Close { id = id } to shells get closed
@@ -1349,7 +1349,7 @@ LoadKeybindings =>
     if there.is_file = true
         send ReadFile { path = "keybindings.json" } to prefs get read
         if read ∉ Exception, text = read.content as String
-    send ReadBindings { text = text } to this get table
+    send ReadBindings { text = text } to keys_gene get table
     keytable = table
     if table.problem ≠ "", message = "Error: " + table.problem
     return table
@@ -1361,7 +1361,7 @@ LoadSettings =>
     if there.is_file = true
         send ReadFile { path = "settings.json" } to prefs get read
         if read ∉ Exception, text = read.content as String
-    send ReadSettings { text = text } to this get read_back
+    send ReadSettings { text = text } to settings_gene get read_back
     settings = read_back.values
     if settings["workbench.sideBar.location"] = "right" and explorer_slot = "l", explorer_slot = "r"
     if settings["workbench.sideBar.location"] = "left" and explorer_slot = "r", explorer_slot = "l"
@@ -1379,7 +1379,7 @@ LoadSettings =>
 | and unedited, shows the change too.
 StoreSetting { key ∈ String, value ∈ Any } =>
     settings = settings + { "$key" = value }
-    send WriteSettings { values = settings } to this get written_text
+    send WriteSettings { values = settings } to settings_gene get written_text
     send WriteFile { path = "settings.json", content = written_text.text } to prefs get written
     if written ∈ Exception
         message = "Error: settings could not be saved: " + written.message
@@ -1396,7 +1396,7 @@ OpenPrefsFile { name ∈ String } =>
     if there.is_file ≠ true
         first_text = "[\n]\n"
         if name = "settings.json"
-            send WriteSettings { values = settings } to this get written_settings
+            send WriteSettings { values = settings } to settings_gene get written_settings
             first_text = written_settings.text
         send WriteFile { path = name, content = first_text } to prefs
     send ReadFile { path = name } to prefs get read
@@ -1459,9 +1459,9 @@ TerminalScreens { placed ∈ Array of { id ∈ Number, x ∈ Number, width ∈ N
 Render =>
     if not running, return Skipped
     send State to this get state
-    send Placement { state = state } to this get placement
+    send Placement { state = state } to render_gene get placement
     send TerminalScreens { placed = placement.placed } to this get terminal_screens
-    send Frame { state = state, placement = placement, screens = terminal_screens.screens } to this get screen
+    send Frame { state = state, placement = placement, screens = terminal_screens.screens } to render_gene get screen
     if screen ∈ Exception
         send Draw { rows = [[{ text = " Error: the screen could not be drawn: " + screen.message, style = "status_warn" }]] } to term
         return Failed
@@ -1474,7 +1474,7 @@ Render =>
         if i = current and file ≠ null, file = file + { top = scrolled_view.top, left = scrolled_view.left }
         if i ≠ current
             shown = groups[i].tabs[groups[i].active]
-            send PutActive { groups = groups, current = i, buffer = shown + { top = scrolled_view.top, left = scrolled_view.left } } to this get scrolled
+            send PutActive { groups = groups, current = i, buffer = shown + { top = scrolled_view.top, left = scrolled_view.left } } to tabs_gene get scrolled
             groups = scrolled.groups
     send Draw { overlays = screen.overlays, cursor_row = screen.cursor_row, cursor_col = screen.cursor_col } to term
     return Rendered
@@ -1523,7 +1523,7 @@ NewWindow =>
 | folder, or the folder of a file — else at the root.
 NewFile =>
     dir = ""
-    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to this get explorer_at
+    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to tabs_gene get explorer_at
     node = tree[tree_sel]
     if tree_picked and explorer_at.group ≥ 0 and node ≠ null
         if node.is_dir, dir = node.path
@@ -1590,7 +1590,7 @@ RefreshTree { reveal ∈ String } =>
         if node.is_dir and node.open, opened = opened + { "$node.path" = true }
     send Split { value = reveal, separator = "/" } to texts get parts
     steps = parts.value as Array of String
-    send Length { value = steps } to this get { value as depth }
+    send Length { value = steps } to length_gene get { value as depth }
     on_the_way = ""
     loop i, part over steps
         if i < depth - 1
@@ -1599,7 +1599,7 @@ RefreshTree { reveal ∈ String } =>
             opened = opened + { "$on_the_way" = true }
     send ListDir { path = "." } to files get listing
     if listing ∈ Exception, return Failed
-    send Children { entries = listing.entries as Entries, parent = "", depth = 0 } to this get kids
+    send Children { entries = listing.entries as Entries, parent = "", depth = 0 } to tree_gene get kids
     nodes = kids.nodes
     i = 0
     loop
@@ -1608,8 +1608,8 @@ RefreshTree { reveal ∈ String } =>
         if node.is_dir and opened[node.path] = true
             send ListDir { path = node.path } to files get inner
             if inner ∉ Exception
-                send Children { entries = inner.entries as Entries, parent = node.path, depth = node.depth + 1 } to this get inner_kids
-                send Expand { nodes = nodes, index = i, children = inner_kids.nodes } to this get grown
+                send Children { entries = inner.entries as Entries, parent = node.path, depth = node.depth + 1 } to tree_gene get inner_kids
+                send Expand { nodes = nodes, index = i, children = inner_kids.nodes } to tree_gene get grown
                 nodes = grown.nodes
         i += 1
     tree = nodes
@@ -1634,10 +1634,10 @@ NoteSpot =>
             spots = spots[0, spot_at) + [here] + spots(spot_at, length)
             return Moved
     kept = spots[0, spot_at + 1) + [here]
-    send Length { value = kept } to this get { value as count }
+    send Length { value = kept } to length_gene get { value as count }
     if count > max_spots, kept = kept[count - max_spots, count)
     spots = kept
-    send Length { value = spots } to this get { value as now }
+    send Length { value = spots } to length_gene get { value as now }
     spot_at = now - 1
     return Kept
 
@@ -1645,7 +1645,7 @@ NoteSpot =>
 | its file opened and the cursor put back there.
 GoSpot { step ∈ Number } =>
     send NoteSpot to this
-    send Length { value = spots } to this get { value as count }
+    send Length { value = spots } to length_gene get { value as count }
     target = spot_at + step
     if target < 0 or target ≥ count
         message = "Nowhere further to go"
@@ -1655,7 +1655,7 @@ GoSpot { step ∈ Number } =>
     navigating = true
     send OpenFile { path = spot.path } to this get opened
     if opened ∈ Opened and file ≠ null and file.path = spot.path
-        send Length { value = file.lines } to this get { value as size }
+        send Length { value = file.lines } to length_gene get { value as size }
         row = spot.row
         if row ≥ size, row = size - 1
         if row < 0, row = 0
@@ -1671,7 +1671,7 @@ GoSpot { step ∈ Number } =>
 
 | The pane of `kind` ("explorer", "terminal", "file") toggled.
 TogglePane { kind ∈ String } =>
-    send Active { groups = groups, current = current } to this get shown
+    send Active { groups = groups, current = current } to tabs_gene get shown
     if shown.buffer ≠ null and shown.buffer.kind = kind
         send HidePane { kind = kind } to this
         return Hidden
@@ -1687,7 +1687,7 @@ TogglePane { kind ∈ String } =>
         send Reveal { group = where.group, tab = where.tab } to this
         return Focused
     if kind = "terminal" or kind = "file"
-        send Length { value = hidden_panes[kind] } to this get { value as kept }
+        send Length { value = hidden_panes[kind] } to length_gene get { value as kept }
         if kept > 0
             send RestorePane { kind = kind } to this
             return Restored
@@ -1714,14 +1714,14 @@ HidePane { kind ∈ String } =>
                 kept += { slot = group.slot, view = tab, active = gi = current and ti = group.active }
             if tab.kind ≠ kind
                 if ti = group.active
-                    send Length { value = tabs } to this get { value as at }
+                    send Length { value = tabs } to length_gene get { value as at }
                     active = at
                 tabs += tab
-        send Length { value = tabs } to this get { value as count }
+        send Length { value = tabs } to length_gene get { value as count }
         if count > 0, left += group + { tabs = tabs, active = active }
     groups = left
     hidden_panes = hidden_panes + { "$kind" = kept }
-    send Refocus { groups = groups } to this get next
+    send Refocus { groups = groups } to tabs_gene get next
     current = next.index
     send Unstash to this
     return Hidden
@@ -1731,16 +1731,16 @@ HidePane { kind ∈ String } =>
 RestorePane { kind ∈ String } =>
     kept = hidden_panes[kind]
     if kept = null, return Nothing
-    send Length { value = kept } to this get { value as count }
+    send Length { value = kept } to length_gene get { value as count }
     if count = 0, return Nothing
     hidden_panes = hidden_panes + { "$kind" = [] }
     send Stash to this
     focus_view = kept[0].view
     loop item over kept
-        send OpenIn { groups = groups, slot = item.slot, buffer = item.view } to this get opened_back
+        send OpenIn { groups = groups, slot = item.slot, buffer = item.view } to tabs_gene get opened_back
         groups = opened_back.groups
         if item.active, focus_view = item.view
-    send FindView { groups = groups, path = focus_view.path, store = focus_view.store } to this get at
+    send FindView { groups = groups, path = focus_view.path, store = focus_view.store } to tabs_gene get at
     if at.group ≥ 0
         held = groups[at.group] + { active = at.tab }
         groups = groups[0, at.group) + [held] + groups(at.group, length)
@@ -1752,7 +1752,7 @@ RestorePane { kind ∈ String } =>
 | must save and close.
 WithHidden =>
     away = hidden_panes.terminal + hidden_panes.file
-    send Length { value = away } to this get { value as count }
+    send Length { value = away } to length_gene get { value as count }
     if count = 0, return All { groups = groups }
     views = []
     loop item over away
@@ -1805,7 +1805,7 @@ Request { method ∈ String, path ∈ String, body ∈ String, headers ∈ Objec
 ControlState =>
     if control = null, return ControlError { ok = false, error = "IDE control is not running" }
     send State to this get snapshot
-    send Placement { state = snapshot } to this get placement
+    send Placement { state = snapshot } to render_gene get placement
     panes = []
     loop gi, group over groups
         bounds = null

@@ -69,8 +69,8 @@ dropdown_keys = 16
 MenuKey { open ∈ Open, name ∈ String } =>
     index = open.index
     item = open.item
-    send Length { value = menus[index].items } to this get { value as count }
-    send Length { value = menus } to this get { value as menu_count }
+    send Length { value = menus[index].items } to length_gene get { value as count }
+    send Length { value = menus } to length_gene get { value as menu_count }
     if name = "escape" or name = "f10", return MenuResult { open = null, command = null }
     if name = "alt+f", return MenuResult { open = { index = 0, item = 0 }, command = null }
     if name = "alt+v", return MenuResult { open = { index = 1, item = 0 }, command = null }
@@ -104,7 +104,7 @@ MenuBar { width ∈ Number, open ∈ Open ∪ Null, title ∈ String } =>
         style = "menu"
         if open ≠ null and open.index = i, style = "menu_active"
         label = " " + m.title + " "
-        send Length { value = label } to this get { value as label_width }
+        send Length { value = label } to length_gene get { value as label_width }
         used += label_width
         spans += { text = label, style = style }
     spans += { text = title + " ", width = width - used, align = "right", style = "title" }
@@ -119,7 +119,7 @@ MenuAt { open ∈ Open ∪ Null, row ∈ Number, col ∈ Number } =>
     if row = 0
         x = 1
         loop i, m over menus
-            send Length { value = " " + m.title + " " } to this get { value as w }
+            send Length { value = " " + m.title + " " } to length_gene get { value as w }
             if col ≥ x and col < x + w, return MenuHit { index = i, command = null }
             x = x + w
         return MenuHit { index = -1, command = null }

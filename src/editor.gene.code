@@ -63,7 +63,7 @@ Indent { line ∈ String } =>
         n += 1
     send Trim { value = line } to texts get trimmed
     body = trimmed.value as String
-    send Length { value = body } to this get { value as size }
+    send Length { value = body } to length_gene get { value as size }
     opens = false
     if size ≥ 2 and body[size - 2, size) = "=>", opens = true
     if body[0, 3) = "if " or body = "loop" or body[0, 5) = "loop "
@@ -74,7 +74,7 @@ Indent { line ∈ String } =>
 
 | The column a word move lands on, going `step` (1 or -1) from `col`.
 WordMove { line ∈ String, col ∈ Number, step ∈ Number } =>
-    send Length { value = line } to this get { value as size }
+    send Length { value = line } to length_gene get { value as size }
     at = col
     if step < 0
         loop
@@ -157,8 +157,8 @@ Selection { buffer ∈ { row ∈ Number, col ∈ Number, anchor ∈ Cell ∪ Nul
 | Where `part` first is in `text` at or after character `from`, or -1
 | (the strings organelle in use has no IndexOf).
 IndexIn { text ∈ String, part ∈ String, from ∈ Number } =>
-    send Length { value = text } to this get { value as size }
-    send Length { value = part } to this get { value as want }
+    send Length { value = text } to length_gene get { value as size }
+    send Length { value = part } to length_gene get { value as want }
     i = from
     loop
         if i + want > size, break
@@ -200,18 +200,18 @@ InsertText { buffer ∈ Buffer, text ∈ String } =>
     current = cleared.buffer
     send Split { value = text, separator = "\n" } to texts get parts
     pieces = parts.value as Array of String
-    send Length { value = pieces } to this get { value as count }
+    send Length { value = pieces } to length_gene get { value as count }
     line = current.lines[current.row]
     head = line[0, current.col)
     tail = line[current.col, length)
     if count = 1
-        send Length { value = text } to this get { value as added }
+        send Length { value = text } to length_gene get { value as added }
         lines = current.lines[0, current.row) + [head + text + tail] + current.lines(current.row, length)
         return Edited { buffer = current + { lines = lines, col = current.col + added, want = current.col + added }, changed = true }
     middle = []
     if count > 2, middle = pieces[1, count - 1)
     last_piece = pieces[count - 1]
-    send Length { value = last_piece } to this get { value as last_size }
+    send Length { value = last_piece } to length_gene get { value as last_size }
     lines = current.lines[0, current.row) + [head + pieces[0]] + middle + [last_piece + tail] + current.lines(current.row, length)
     return Edited { buffer = current + { lines = lines, row = current.row + count - 1, col = last_size, want = last_size }, changed = true }
 
@@ -220,7 +220,7 @@ InsertText { buffer ∈ Buffer, text ∈ String } =>
 | (from `anchor`); typing, Enter, Backspace and Delete take the selection
 | out first; any other key lets it go. Ctrl+A selects everything.
 Edit { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number } =>
-    send Length { value = buffer.lines } to this get { value as count }
+    send Length { value = buffer.lines } to length_gene get { value as count }
     if name = "alt+up" or name = "alt+down"
         step = 1
         if name = "alt+up", step = -1
@@ -233,7 +233,7 @@ Edit { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number } =>
         send CopyLines { buffer = buffer, down = name = "ctrl+shift+alt+down" } to this get copied
         return copied
     if name = "ctrl+a"
-        send Length { value = buffer.lines[count - 1] } to this get { value as last }
+        send Length { value = buffer.lines[count - 1] } to length_gene get { value as last }
         return Edited { buffer = buffer + { anchor = { row = 0, col = 0 }, row = count - 1, col = last, want = last }, changed = false }
     base_key = ""
     if name[0, 6) = "shift+", base_key = name[6, length)
@@ -275,8 +275,8 @@ EditPlain { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number
     col = buffer.col
     want = buffer.want
     line = lines[row]
-    send Length { value = line } to this get { value as size }
-    send Length { value = lines } to this get { value as count }
+    send Length { value = line } to length_gene get { value as size }
+    send Length { value = lines } to length_gene get { value as count }
 
     | Typing. The closer typed where it already is steps over it; a
     | bracket or quote closes itself before a space, a closer or the end
@@ -294,7 +294,7 @@ EditPlain { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number
                 line = line[0, col) + text + closer + line[col, length)
                 lines = lines[0, row) + [line] + lines(row, length)
                 return Edited { buffer = buffer + { lines = lines, col = col + 1, want = col + 1 }, changed = true }
-        send Length { value = text } to this get { value as typed }
+        send Length { value = text } to length_gene get { value as typed }
         line = line[0, col) + text + line[col, length)
         lines = lines[0, row) + [line] + lines(row, length)
         return Edited { buffer = buffer + { lines = lines, col = col + typed, want = col + typed }, changed = true }
@@ -303,7 +303,7 @@ EditPlain { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number
         send Indent { line = line[0, col) } to this get indent
         pad = indent.spaces
         if indent.opens, pad = pad + "    "
-        send Length { value = pad } to this get { value as padded }
+        send Length { value = pad } to length_gene get { value as padded }
         send Trim { value = line[col, length) } to texts get rest_trim
         rest = line[col, length)
         if rest_trim.value = "", rest = ""
@@ -337,7 +337,7 @@ EditPlain { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number
         if col = 0
             if row = 0, return Edited { buffer = buffer, changed = false }
             above = lines[row - 1]
-            send Length { value = above } to this get { value as joined_at }
+            send Length { value = above } to length_gene get { value as joined_at }
             lines = lines[0, row - 1) + [above + line] + lines(row, length)
             return Edited { buffer = buffer + { lines = lines, row = row - 1, col = joined_at, want = joined_at }, changed = true }
         send WordMove { line = line, col = col, step = -1 } to this get back_to
@@ -375,7 +375,7 @@ EditPlain { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number
             return Edited { buffer = buffer + { lines = lines, col = col - take, want = col - take }, changed = true }
         if row > 0
             above = lines[row - 1]
-            send Length { value = above } to this get { value as joined_at }
+            send Length { value = above } to length_gene get { value as joined_at }
             lines = lines[0, row - 1) + [above + line] + lines(row, length)
             return Edited { buffer = buffer + { lines = lines, row = row - 1, col = joined_at, want = joined_at }, changed = true }
         return Edited { buffer = buffer, changed = false }
@@ -395,7 +395,7 @@ EditPlain { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number
         if col > 0, col = col - 1
         if col = buffer.col and row > 0
             row = row - 1
-            send Length { value = lines[row] } to this get { value as above }
+            send Length { value = lines[row] } to length_gene get { value as above }
             col = above
         return Edited { buffer = buffer + { row = row, col = col, want = col }, changed = false }
 
@@ -419,14 +419,14 @@ EditPlain { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number
         return Edited { buffer = buffer + { row = 0, col = 0, want = 0 }, changed = false }
 
     if name = "ctrl+end"
-        send Length { value = lines[count - 1] } to this get { value as last }
+        send Length { value = lines[count - 1] } to length_gene get { value as last }
         return Edited { buffer = buffer + { row = count - 1, col = last, want = last }, changed = false }
 
     if name = "ctrl+left" or name = "ctrl+right"
         step = 1
         if name = "ctrl+left", step = -1
         if name = "ctrl+left" and col = 0 and row > 0
-            send Length { value = lines[row - 1] } to this get { value as above }
+            send Length { value = lines[row - 1] } to length_gene get { value as above }
             return Edited { buffer = buffer + { row = row - 1, col = above, want = above }, changed = false }
         if name = "ctrl+right" and col = size and row < count - 1
             return Edited { buffer = buffer + { row = row + 1, col = 0, want = 0 }, changed = false }
@@ -443,7 +443,7 @@ EditPlain { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number
         if row < top, row = top
         if page > 0 and row > top + page - 1, row = top + page - 1
         if row = buffer.row, return Edited { buffer = buffer + { top = top }, changed = false }
-        send Length { value = lines[row] } to this get { value as there }
+        send Length { value = lines[row] } to length_gene get { value as there }
         col = want
         if col > there, col = there
         return Edited { buffer = buffer + { top = top, row = row, col = col }, changed = false }
@@ -458,9 +458,9 @@ EditPlain { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number
         if target < 0
             return Edited { buffer = buffer + { row = 0, col = 0 }, changed = false }
         if target > count - 1
-            send Length { value = lines[count - 1] } to this get { value as last }
+            send Length { value = lines[count - 1] } to length_gene get { value as last }
             return Edited { buffer = buffer + { row = count - 1, col = last }, changed = false }
-        send Length { value = lines[target] } to this get { value as there }
+        send Length { value = lines[target] } to length_gene get { value as there }
         col = want
         if col > there, col = there
         return Edited { buffer = buffer + { row = target, col = col }, changed = false }
@@ -486,7 +486,7 @@ MoveLines { buffer ∈ Buffer, step ∈ Number } =>
     first = span.first
     last = span.last
     lines = buffer.lines
-    send Length { value = lines } to this get { value as count }
+    send Length { value = lines } to length_gene get { value as count }
     if step < 0 and first = 0, return Edited { buffer = buffer, changed = false }
     if step > 0 and last = count - 1, return Edited { buffer = buffer, changed = false }
     block = lines[first, last + 1)
@@ -530,7 +530,7 @@ ToggleComment { buffer ∈ Buffer } =>
     send CommentMark { path = buffer.path } to this get mark
     if mark.text = "", return Edited { buffer = buffer, changed = false }
     token = mark.text
-    send Length { value = token } to this get { value as token_size }
+    send Length { value = token } to length_gene get { value as token_size }
     send LineSpanOf { buffer = buffer } to this get span
     lines = buffer.lines
     least = -1
@@ -591,7 +591,7 @@ ToggleComment { buffer ∈ Buffer } =>
 SelectNext { buffer ∈ Buffer } =>
     send Selection { buffer = buffer } to this get picked
     lines = buffer.lines
-    send Length { value = lines } to this get { value as count }
+    send Length { value = lines } to length_gene get { value as count }
     if picked.empty
         line = lines[buffer.row]
         a = buffer.col
@@ -606,7 +606,7 @@ SelectNext { buffer ∈ Buffer } =>
         return Edited { buffer = buffer + { anchor = { row = buffer.row, col = a }, col = b, want = b }, changed = false }
     if picked.start.row ≠ picked.stop.row, return Edited { buffer = buffer, changed = false }
     send SelectedText { buffer = buffer } to this get needle
-    send Length { value = needle.text } to this get { value as size }
+    send Length { value = needle.text } to length_gene get { value as size }
     extras = buffer.extra
     if extras = null, extras = []
     taken = { "$picked.start.row:$picked.start.col" = true }
@@ -643,9 +643,9 @@ CursorBeside { buffer ∈ Buffer, down ∈ Boolean } =>
         if not down and one.row < edge, edge = one.row
     target = edge - 1
     if down, target = edge + 1
-    send Length { value = buffer.lines } to this get { value as count }
+    send Length { value = buffer.lines } to length_gene get { value as count }
     if target < 0 or target ≥ count, return Edited { buffer = buffer, changed = false }
-    send Length { value = buffer.lines[target] } to this get { value as there }
+    send Length { value = buffer.lines[target] } to length_gene get { value as there }
     col = buffer.want
     if col = null, col = buffer.col
     if col > there, col = there
@@ -691,7 +691,7 @@ EditAll { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number }
     changed = false
     done = []
     loop c over ordered.cursors
-        send Length { value = lines } to this get { value as before_count }
+        send Length { value = lines } to length_gene get { value as before_count }
         send Edit { buffer = buffer + { lines = lines, row = c.row, col = c.col, want = c.want, anchor = c.anchor, extra = null }, name = name, text = text, page = page } to this get one
         after = one.buffer
         | Where this edit ends in the old text: the later of cursor and anchor.
@@ -699,7 +699,7 @@ EditAll { buffer ∈ Buffer, name ∈ String, text ∈ String, page ∈ Number }
         if c.anchor ≠ null and (c.anchor.row > c.row or (c.anchor.row = c.row and c.anchor.col > c.col)), ref = c.anchor
         if one.changed
             changed = true
-            send Length { value = after.lines } to this get { value as after_count }
+            send Length { value = after.lines } to length_gene get { value as after_count }
             delta = after_count - before_count
             moved = []
             loop p over done

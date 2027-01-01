@@ -2,8 +2,8 @@
 | is written (any case, modifiers in any order), chords, and how keys are
 | shown.
 
-link "../src/keys.gene.code"
-link "../src/length.gene.code"
+link "../src/keys.gene.code" as keys_gene
+link "../src/length.gene.code" as length_gene
 
 Open { path ∈ String } =>
     link path as at
@@ -11,11 +11,11 @@ Open { path ∈ String } =>
 send Open { path = "organelles/json.so" } to this get json_lib
 send Open { path = "organelles/strings.so" } to this get strings_lib
 send Open { path = "organelles/arrays.so" } to this get arrays_lib
-send LengthUses { strings = strings_lib.at, arrays = arrays_lib.at } to this
-send KeysUses { json = json_lib.at, strings = strings_lib.at } to this
+send LengthUses { strings = strings_lib.at, arrays = arrays_lib.at } to length_gene
+send KeysUses { json = json_lib.at, strings = strings_lib.at } to keys_gene
 
 | The defaults.
-send ReadBindings { text = null } to this get table
+send ReadBindings { text = null } to keys_gene get table
 assert table.problem = ""
 assert table.keys["ctrl+s"] = "file.save"
 assert table.keys["ctrl+k ctrl+o"] = "file.openFolder"
@@ -31,21 +31,21 @@ assert table.labels["tab.next"] = "Ctrl+Tab"
 assert table.keys["ctrl+l"] = null and table.keys["ctrl+shift+m"] = null and table.keys["ctrl+shift+space"] = null
 | An old keybindings.json naming the AI chat's commands (gone in 0.23)
 | loads with no complaint; the entry is passed over.
-send ReadBindings { text = "[{ \"key\": \"f8\", \"command\": \"ai.toggle\" }, { \"key\": \"f7\", \"command\": \"account.signIn\" }]" } to this get old_ai
+send ReadBindings { text = "[{ \"key\": \"f8\", \"command\": \"ai.toggle\" }, { \"key\": \"f7\", \"command\": \"account.signIn\" }]" } to keys_gene get old_ai
 assert old_ai.problem = "" and old_ai.keys["f8"] = null and old_ai.keys["f7"] = null
 assert table.keys["alt+l"] = null
-send Keymap { name = "ctrl+s", pending = "", table = table } to this get save
+send Keymap { name = "ctrl+s", pending = "", table = table } to keys_gene get save
 assert save.command = "file.save"
-send Keymap { name = "ctrl+k", pending = "", table = table } to this get waiting
+send Keymap { name = "ctrl+k", pending = "", table = table } to keys_gene get waiting
 assert waiting.pending = "ctrl+k"
-send Keymap { name = "ctrl+o", pending = "ctrl+k", table = table } to this get chord
+send Keymap { name = "ctrl+o", pending = "ctrl+k", table = table } to keys_gene get chord
 assert chord.command = "file.openFolder"
-send Keymap { name = "x", pending = "", table = table } to this get unbound
+send Keymap { name = "x", pending = "", table = table } to keys_gene get unbound
 assert unbound.command = null
 
 | The user's own: a new key, a default taken away, written any way.
 user = "[ { \"key\": \"Shift+Ctrl+B\", \"command\": \"view.explorer\" }, { \"key\": \"ctrl+b\", \"command\": \"-view.explorer\" }, { \"key\": \"ctrl+j ctrl+j\", \"command\": \"app.quit\" } ]"
-send ReadBindings { text = user } to this get mine
+send ReadBindings { text = user } to keys_gene get mine
 assert mine.problem = ""
 assert mine.keys["ctrl+shift+b"] = "view.explorer"
 assert mine.keys["ctrl+b"] = null
@@ -53,22 +53,22 @@ assert mine.labels["view.explorer"] = "Ctrl+Shift+B"
 assert mine.prefixes["ctrl+j"]
 assert mine.keys["ctrl+j ctrl+j"] = "app.quit"
 | Taking away a key only takes it from the command named.
-send ReadBindings { text = "[{ \"key\": \"ctrl+s\", \"command\": \"-app.quit\" }]" } to this get kept
+send ReadBindings { text = "[{ \"key\": \"ctrl+s\", \"command\": \"-app.quit\" }]" } to keys_gene get kept
 assert kept.keys["ctrl+s"] = "file.save"
 
 | Bad entries are left out, and said.
-send ReadBindings { text = "[{ \"key\": \"ctrl+s\" }, { \"key\": \"f9\", \"command\": \"nope\" }]" } to this get bad
+send ReadBindings { text = "[{ \"key\": \"ctrl+s\" }, { \"key\": \"f9\", \"command\": \"nope\" }]" } to keys_gene get bad
 assert bad.problem = "keybindings.json: entry 1 needs a \"key\" and a \"command\"; entry 2: no command \"nope\""
 assert bad.keys["ctrl+s"] = "file.save"
 assert bad.keys["f9"] = null
-send ReadBindings { text = "{}" } to this get not_list
+send ReadBindings { text = "{}" } to keys_gene get not_list
 assert not_list.problem = "keybindings.json: keybindings.json should be a list"
-send ReadBindings { text = "[" } to this get broken
+send ReadBindings { text = "[" } to keys_gene get broken
 assert broken.problem = "keybindings.json is not valid JSON — using the defaults"
 assert broken.keys["ctrl+s"] = "file.save"
 
 | The shortcut list follows the table.
-send Shortcuts { table = mine } to this get list
+send Shortcuts { table = mine } to keys_gene get list
 found = false
 loop line over list.lines
     if line = "  Ctrl+Shift+B" + "             " + "Explorer: show it and focus it; put it away when focused   (view.explorer)", found = true
