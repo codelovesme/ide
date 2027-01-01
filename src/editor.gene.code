@@ -11,6 +11,8 @@
 | ending in `=>`, or an `if` / `loop` with no `,` (one with a comma has its
 | body on the same line).
 
+link "length.gene.code" as length_gene
+
 | The `strings` organelle, handed over when the ide links it.
 texts = null
 

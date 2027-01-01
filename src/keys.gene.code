@@ -15,6 +15,8 @@
 | and the shortcut list. A key that runs no command goes to whatever has
 | the focus (the tree or the editor).
 
+link "length.gene.code" as length_gene
+
 defaults = [
     { key = "ctrl+n", command = "file.new" }
     { key = "ctrl+p", command = "file.quickOpen" }

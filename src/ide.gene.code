@@ -12,6 +12,15 @@
 | (which gets most keys, see `HandleKey`). Then the screen is drawn again.
 | Anything that fails lands in the status bar, not silence.
 
+link "editor.gene.code" as editor_gene
+link "keys.gene.code" as keys_gene
+link "length.gene.code" as length_gene
+link "menu.gene.code" as menu_gene
+link "render.gene.code" as render_gene
+link "settings.gene.code" as settings_gene
+link "tabs.gene.code" as tabs_gene
+link "tree.gene.code" as tree_gene
+
 type Cell = { row ∈ Number, col ∈ Number }
 type Cursor = { row ∈ Number, col ∈ Number, want ∈ Number ∪ Null, anchor ∈ Cell ∪ Null, … }
 type Edit = { lines ∈ Array of String, row ∈ Number, col ∈ Number }
@@ -183,7 +192,7 @@ Organelles { from ∈ String } =>
     link from + "/syntax.so" as syntax_at
     link from + "/tty.so" as tty_at
     link from + "/json.so" as json_at
-    link from + "/fs.so" as prefs_at
+    link new from + "/fs.so" as prefs_at
     link from + "/pty.so" as pty_at
     link from + "/process.so" as process_at
     link from + "/http_server.so" as control_at

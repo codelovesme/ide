@@ -7,6 +7,12 @@
 | then what its active tab shows (the explorer's rows, a file, a
 | terminal). A group not at the left edge has a line down its left side.
 
+link "editor.gene.code" as editor_gene
+link "layout.gene.code" as layout_gene
+link "length.gene.code" as length_gene
+link "menu.gene.code" as menu_gene
+link "tree.gene.code" as tree_gene
+
 | The `strings` and `syntax` organelles, handed over when the ide links them.
 texts = null
 colours = null

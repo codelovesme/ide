@@ -21,7 +21,7 @@ name="ide-$version-x86_64-linux"
 stage="$out/$name"
 rm -rf "$stage"
 mkdir -p "$stage"
-grep -v '^link ".*\.so"' "$root/main.code" | grep -v '^| ' > "$root/standalone.code"
+grep -vE '^link "[a-z0-9_]+" ' "$root/main.code" | grep -v '^| ' > "$root/standalone.code"
 if [ -n "${CODE_BIN:-}" ]; then
   (cd "$root" && "$CODE_BIN" build standalone.code -r -o "$stage/ide-bin")
 else

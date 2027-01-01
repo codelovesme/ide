@@ -17,6 +17,8 @@
 | tab: a file by where it is, `Explorer` in `view`, `Terminal 2` in
 | `terminal`.
 
+link "length.gene.code" as length_gene
+
 type View = { kind ∈ String, path ∈ String, store ∈ String, id ∈ Number ∪ Null, dirty ∈ Boolean ∪ Null, … }
 type Group = { slot ∈ String, tabs ∈ Array of View, active ∈ Number, … }
 

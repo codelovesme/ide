@@ -2,6 +2,8 @@
 |
 | An open menu is `{ index, item }`: which menu, which item in it.
 
+link "length.gene.code" as length_gene
+
 menus = [
     {
         title = "File"
