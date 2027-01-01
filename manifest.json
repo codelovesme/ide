@@ -2,6 +2,7 @@
   "description": "The codelovesme IDE: a terminal editor for code, built on euglena. Open a folder, browse it, edit files, with the language's own highlighting.",
   "name": "ide",
   "organelles": {
+    "arrays": "arrays",
     "env": "env",
     "fs": "fs",
     "http_server": "http_server",

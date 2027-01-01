@@ -126,7 +126,7 @@ s.keys(b"seq 1 120\r", 1.2)
 s.keys(b"\x1b[5;2~", 1.0)                   # shift+pageup
 check(any("lines back" in s.screen.row(r) for r in range(1, 39)), "shift+pgup scrolls the terminal back")
 s.keys(b"\x1b[6;2~" * 20, 1.0)              # shift+pagedown, back to the live screen
-s.keys(b"\x00", 0.8)                        # ctrl+` with the terminal focused: put away
+s.keys(b"\x1b[106;5u", 0.8)                 # ctrl+j (as terminals that tell it apart send it) with the terminal focused: put away (ctrl+space is push-to-talk there)
 check(not any(" Terminal 1 " in s.screen.row(r) for r in range(1, 39)), "the terminal key puts a focused terminal away")
 s.keys(b"\x00", 0.8)
 check(any(" Terminal 1 " in s.screen.row(r) for r in range(1, 39)), "and brings it back, shell and all")

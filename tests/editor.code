@@ -1,19 +1,22 @@
 | What keys do to a buffer: typing, enter and its indentation, tab,
 | backspace through indentation, joining lines, and the cursor moves.
 
-link "../src/editor.gene.code"
+link "../src/editor.gene.code" as editor_gene
+link "../src/length.gene.code" as length_gene
 
 | The strings organelle, linked the way the ide links it.
-Open { path } =>
+Open { path ∈ String } =>
     link path as at
     return Opened { at = at }
-emit Open { path = "organelles/strings.so" } to this get strings_lib
-emit EditorUses { texts = strings_lib.at } to this
+send Open { path = "organelles/strings.so" } to this get strings_lib
+send Open { path = "organelles/arrays.so" } to this get arrays_lib
+send LengthUses { strings = strings_lib.at, arrays = arrays_lib.at } to length_gene
+send EditorUses { texts = strings_lib.at } to editor_gene
 
 b = { lines = ["Hello { who } =>", ""], row = 0, col = 16, want = 16, path = "x.code" }
 
 | Enter after a handler header indents the next line one level.
-emit Edit { buffer = b, name = "enter", text = "", page = 10 } to this get e
+send Edit { buffer = b, name = "enter", text = "", page = 10 } to editor_gene get e
 assert e.changed
 assert e.buffer.lines = ["Hello { who } =>", "    ", ""]
 assert e.buffer.row = 1
@@ -21,185 +24,185 @@ assert e.buffer.col = 4
 assert e.buffer.path = "x.code"
 
 | Typing goes in at the cursor.
-emit Edit { buffer = e.buffer, name = "e", text = "emit", page = 10 } to this get typed
+send Edit { buffer = e.buffer, name = "e", text = "emit", page = 10 } to editor_gene get typed
 assert typed.buffer.lines[1] = "    emit"
 assert typed.buffer.col = 8
 
 | Enter inside a block keeps its indentation; after `if` with no comma it
 | goes one deeper; after `if x, …` it does not.
-emit Edit { buffer = { lines = ["    if x"], row = 0, col = 8, want = 8 }, name = "enter", text = "", page = 10 } to this get deeper
+send Edit { buffer = { lines = ["    if x"], row = 0, col = 8, want = 8 }, name = "enter", text = "", page = 10 } to editor_gene get deeper
 assert deeper.buffer.lines = ["    if x", "        "]
-emit Edit { buffer = { lines = ["    if x, return Y"], row = 0, col = 18, want = 18 }, name = "enter", text = "", page = 10 } to this get same
+send Edit { buffer = { lines = ["    if x, return Y"], row = 0, col = 18, want = 18 }, name = "enter", text = "", page = 10 } to editor_gene get same
 assert same.buffer.lines = ["    if x, return Y", "    "]
 
 | Enter in the middle of a line splits it.
-emit Edit { buffer = { lines = ["ab cd"], row = 0, col = 2, want = 2 }, name = "enter", text = "", page = 10 } to this get split
+send Edit { buffer = { lines = ["ab cd"], row = 0, col = 2, want = 2 }, name = "enter", text = "", page = 10 } to editor_gene get split
 assert split.buffer.lines = ["ab", " cd"]
 
 | Tab goes to the next stop of four; shift+tab takes a level back.
-emit Edit { buffer = { lines = ["x"], row = 0, col = 0, want = 0 }, name = "tab", text = "", page = 10 } to this get tabbed
+send Edit { buffer = { lines = ["x"], row = 0, col = 0, want = 0 }, name = "tab", text = "", page = 10 } to editor_gene get tabbed
 assert tabbed.buffer.lines = ["    x"]
 assert tabbed.buffer.col = 4
-emit Edit { buffer = { lines = ["  x"], row = 0, col = 2, want = 2 }, name = "tab", text = "", page = 10 } to this get to_stop
+send Edit { buffer = { lines = ["  x"], row = 0, col = 2, want = 2 }, name = "tab", text = "", page = 10 } to editor_gene get to_stop
 assert to_stop.buffer.lines = ["    x"]
-emit Edit { buffer = { lines = ["      x"], row = 0, col = 7, want = 7 }, name = "shift+tab", text = "", page = 10 } to this get back
+send Edit { buffer = { lines = ["      x"], row = 0, col = 7, want = 7 }, name = "shift+tab", text = "", page = 10 } to editor_gene get back
 assert back.buffer.lines = ["  x"]
 assert back.buffer.col = 3
 
 | Backspace inside indentation goes back to the previous stop; elsewhere
 | one character; at the start of a line it joins the line above.
-emit Edit { buffer = { lines = ["        "], row = 0, col = 8, want = 8 }, name = "backspace", text = "", page = 10 } to this get unindent
+send Edit { buffer = { lines = ["        "], row = 0, col = 8, want = 8 }, name = "backspace", text = "", page = 10 } to editor_gene get unindent
 assert unindent.buffer.lines = ["    "]
-emit Edit { buffer = { lines = ["      "], row = 0, col = 6, want = 6 }, name = "backspace", text = "", page = 10 } to this get odd
+send Edit { buffer = { lines = ["      "], row = 0, col = 6, want = 6 }, name = "backspace", text = "", page = 10 } to editor_gene get odd
 assert odd.buffer.lines = ["    "]
-emit Edit { buffer = { lines = ["abc"], row = 0, col = 2, want = 2 }, name = "backspace", text = "", page = 10 } to this get one
+send Edit { buffer = { lines = ["abc"], row = 0, col = 2, want = 2 }, name = "backspace", text = "", page = 10 } to editor_gene get one
 assert one.buffer.lines = ["ac"]
-emit Edit { buffer = { lines = ["ab", "cd"], row = 1, col = 0, want = 0 }, name = "backspace", text = "", page = 10 } to this get joined
+send Edit { buffer = { lines = ["ab", "cd"], row = 1, col = 0, want = 0 }, name = "backspace", text = "", page = 10 } to editor_gene get joined
 assert joined.buffer.lines = ["abcd"]
 assert joined.buffer.col = 2
-emit Edit { buffer = { lines = ["ab"], row = 0, col = 0, want = 0 }, name = "backspace", text = "", page = 10 } to this get nothing
+send Edit { buffer = { lines = ["ab"], row = 0, col = 0, want = 0 }, name = "backspace", text = "", page = 10 } to editor_gene get nothing
 assert not nothing.changed
 
 | Delete: the character under the cursor, or the next line joined on.
-emit Edit { buffer = { lines = ["abc"], row = 0, col = 1, want = 1 }, name = "delete", text = "", page = 10 } to this get del
+send Edit { buffer = { lines = ["abc"], row = 0, col = 1, want = 1 }, name = "delete", text = "", page = 10 } to editor_gene get del
 assert del.buffer.lines = ["ac"]
-emit Edit { buffer = { lines = ["ab", "cd"], row = 0, col = 2, want = 2 }, name = "delete", text = "", page = 10 } to this get pulled
+send Edit { buffer = { lines = ["ab", "cd"], row = 0, col = 2, want = 2 }, name = "delete", text = "", page = 10 } to editor_gene get pulled
 assert pulled.buffer.lines = ["abcd"]
 
 | Moves: right wraps to the next line, up and down keep the wanted column.
 m = { lines = ["long line here", "ab", "another long one"], row = 0, col = 10, want = 10 }
-emit Edit { buffer = m, name = "down", text = "", page = 10 } to this get d1
+send Edit { buffer = m, name = "down", text = "", page = 10 } to editor_gene get d1
 assert d1.buffer.row = 1
 assert d1.buffer.col = 2
-emit Edit { buffer = d1.buffer, name = "down", text = "", page = 10 } to this get d2
+send Edit { buffer = d1.buffer, name = "down", text = "", page = 10 } to editor_gene get d2
 assert d2.buffer.col = 10
 assert not d2.changed
-emit Edit { buffer = { lines = ["ab", "cd"], row = 0, col = 2, want = 2 }, name = "right", text = "", page = 10 } to this get wrap
+send Edit { buffer = { lines = ["ab", "cd"], row = 0, col = 2, want = 2 }, name = "right", text = "", page = 10 } to editor_gene get wrap
 assert wrap.buffer.row = 1
 assert wrap.buffer.col = 0
-emit Edit { buffer = { lines = ["ab", "cd"], row = 1, col = 0, want = 0 }, name = "left", text = "", page = 10 } to this get unwrap
+send Edit { buffer = { lines = ["ab", "cd"], row = 1, col = 0, want = 0 }, name = "left", text = "", page = 10 } to editor_gene get unwrap
 assert unwrap.buffer.row = 0
 assert unwrap.buffer.col = 2
-emit Edit { buffer = m, name = "pagedown", text = "", page = 10 } to this get paged
+send Edit { buffer = m, name = "pagedown", text = "", page = 10 } to editor_gene get paged
 assert paged.buffer.row = 2
-emit Edit { buffer = m, name = "up", text = "", page = 10 } to this get top
+send Edit { buffer = m, name = "up", text = "", page = 10 } to editor_gene get top
 assert top.buffer.row = 0
 assert top.buffer.col = 0
 
 | Home goes to the first non-space, then to column 0.
-emit Edit { buffer = { lines = ["    x = 1"], row = 0, col = 8, want = 8 }, name = "home", text = "", page = 10 } to this get h1
+send Edit { buffer = { lines = ["    x = 1"], row = 0, col = 8, want = 8 }, name = "home", text = "", page = 10 } to editor_gene get h1
 assert h1.buffer.col = 4
-emit Edit { buffer = h1.buffer, name = "home", text = "", page = 10 } to this get h2
+send Edit { buffer = h1.buffer, name = "home", text = "", page = 10 } to editor_gene get h2
 assert h2.buffer.col = 0
-emit Edit { buffer = h2.buffer, name = "end", text = "", page = 10 } to this get h3
+send Edit { buffer = h2.buffer, name = "end", text = "", page = 10 } to editor_gene get h3
 assert h3.buffer.col = 9
 
 | ctrl+left / ctrl+right move a word at a time.
-emit Edit { buffer = { lines = ["emit Print to con"], row = 0, col = 0, want = 0 }, name = "ctrl+right", text = "", page = 10 } to this get w1
+send Edit { buffer = { lines = ["emit Print to con"], row = 0, col = 0, want = 0 }, name = "ctrl+right", text = "", page = 10 } to editor_gene get w1
 assert w1.buffer.col = 4
-emit Edit { buffer = w1.buffer, name = "ctrl+right", text = "", page = 10 } to this get w2
+send Edit { buffer = w1.buffer, name = "ctrl+right", text = "", page = 10 } to editor_gene get w2
 assert w2.buffer.col = 10
-emit Edit { buffer = w2.buffer, name = "ctrl+left", text = "", page = 10 } to this get w3
+send Edit { buffer = w2.buffer, name = "ctrl+left", text = "", page = 10 } to editor_gene get w3
 assert w3.buffer.col = 5
 
 | Ctrl+Backspace / Ctrl+Delete take a word back / forward; at the start of
 | a line Ctrl+Backspace joins it to the one above.
-emit Edit { buffer = { lines = ["emit Print to con"], row = 0, col = 10, want = 10 }, name = "ctrl+backspace", text = "", page = 10 } to this get word_back
+send Edit { buffer = { lines = ["emit Print to con"], row = 0, col = 10, want = 10 }, name = "ctrl+backspace", text = "", page = 10 } to editor_gene get word_back
 assert word_back.changed and word_back.buffer.lines = ["emit  to con"] and word_back.buffer.col = 5
-emit Edit { buffer = { lines = ["emit Print to con"], row = 0, col = 5, want = 5 }, name = "ctrl+delete", text = "", page = 10 } to this get word_on
+send Edit { buffer = { lines = ["emit Print to con"], row = 0, col = 5, want = 5 }, name = "ctrl+delete", text = "", page = 10 } to editor_gene get word_on
 assert word_on.buffer.lines = ["emit  to con"] and word_on.buffer.col = 5
-emit Edit { buffer = { lines = ["ab", "cd"], row = 1, col = 0, want = 0 }, name = "ctrl+backspace", text = "", page = 10 } to this get word_join
+send Edit { buffer = { lines = ["ab", "cd"], row = 1, col = 0, want = 0 }, name = "ctrl+backspace", text = "", page = 10 } to editor_gene get word_join
 assert word_join.buffer.lines = ["abcd"] and word_join.buffer.row = 0 and word_join.buffer.col = 2
 
 | Alt+↑ / Alt+↓ move the line, or the selected lines, the cursor with it.
-emit Edit { buffer = { lines = ["a", "b", "c"], row = 1, col = 1, want = 1 }, name = "alt+up", text = "", page = 10 } to this get line_up
+send Edit { buffer = { lines = ["a", "b", "c"], row = 1, col = 1, want = 1 }, name = "alt+up", text = "", page = 10 } to editor_gene get line_up
 assert line_up.changed and line_up.buffer.lines = ["b", "a", "c"] and line_up.buffer.row = 0 and line_up.buffer.col = 1
-emit Edit { buffer = { lines = ["a", "b", "c"], row = 2, col = 1, want = 1, anchor = { row = 1, col = 0 } }, name = "alt+up", text = "", page = 10 } to this get block_up
+send Edit { buffer = { lines = ["a", "b", "c"], row = 2, col = 1, want = 1, anchor = { row = 1, col = 0 } }, name = "alt+up", text = "", page = 10 } to editor_gene get block_up
 assert block_up.buffer.lines = ["b", "c", "a"] and block_up.buffer.row = 1 and block_up.buffer.anchor = { row = 0, col = 0 }
-emit Edit { buffer = { lines = ["a", "b", "c"], row = 0, col = 0, want = 0 }, name = "alt+down", text = "", page = 10 } to this get line_down
+send Edit { buffer = { lines = ["a", "b", "c"], row = 0, col = 0, want = 0 }, name = "alt+down", text = "", page = 10 } to editor_gene get line_down
 assert line_down.buffer.lines = ["b", "a", "c"] and line_down.buffer.row = 1
-emit Edit { buffer = { lines = ["a", "b"], row = 0, col = 0, want = 0 }, name = "alt+up", text = "", page = 10 } to this get top_stays
+send Edit { buffer = { lines = ["a", "b"], row = 0, col = 0, want = 0 }, name = "alt+up", text = "", page = 10 } to editor_gene get top_stays
 assert not top_stays.changed and top_stays.buffer.lines = ["a", "b"]
 
 | Ctrl+/ comments the lines out with the language's mark, at the least
 | indentation; again, back in.
-emit Edit { buffer = { lines = ["Greet =>", "    return Hi"], row = 1, col = 5, want = 5, anchor = { row = 0, col = 0 }, path = "x.code" }, name = "ctrl+/", text = "", page = 10 } to this get commented
+send Edit { buffer = { lines = ["Greet =>", "    return Hi"], row = 1, col = 5, want = 5, anchor = { row = 0, col = 0 }, path = "x.code" }, name = "ctrl+/", text = "", page = 10 } to editor_gene get commented
 assert commented.changed and commented.buffer.lines = ["| Greet =>", "|     return Hi"]
-emit Edit { buffer = commented.buffer, name = "ctrl+/", text = "", page = 10 } to this get uncommented
+send Edit { buffer = commented.buffer, name = "ctrl+/", text = "", page = 10 } to editor_gene get uncommented
 assert uncommented.buffer.lines = ["Greet =>", "    return Hi"]
-emit Edit { buffer = { lines = ["    x = 1"], row = 0, col = 6, want = 6, path = "a.py" }, name = "ctrl+/", text = "", page = 10 } to this get py_commented
+send Edit { buffer = { lines = ["    x = 1"], row = 0, col = 6, want = 6, path = "a.py" }, name = "ctrl+/", text = "", page = 10 } to editor_gene get py_commented
 assert py_commented.buffer.lines = ["    # x = 1"] and py_commented.buffer.col = 8
-emit Edit { buffer = { lines = ["let x = 1;"], row = 0, col = 0, want = 0, path = "a.ts" }, name = "ctrl+/", text = "", page = 10 } to this get ts_commented
+send Edit { buffer = { lines = ["let x = 1;"], row = 0, col = 0, want = 0, path = "a.ts" }, name = "ctrl+/", text = "", page = 10 } to editor_gene get ts_commented
 assert ts_commented.buffer.lines = ["// let x = 1;"]
 
 | Brackets and quotes close themselves; the closer typed steps over;
 | Backspace in an empty pair takes both; a selection is wrapped.
-emit Edit { buffer = { lines = ["ab"], row = 0, col = 2, want = 2 }, name = "(", text = "(", page = 10 } to this get opened_pair
+send Edit { buffer = { lines = ["ab"], row = 0, col = 2, want = 2 }, name = "(", text = "(", page = 10 } to editor_gene get opened_pair
 assert opened_pair.buffer.lines = ["ab()"] and opened_pair.buffer.col = 3
-emit Edit { buffer = opened_pair.buffer, name = ")", text = ")", page = 10 } to this get stepped
+send Edit { buffer = opened_pair.buffer, name = ")", text = ")", page = 10 } to editor_gene get stepped
 assert stepped.buffer.lines = ["ab()"] and stepped.buffer.col = 4
-emit Edit { buffer = opened_pair.buffer, name = "backspace", text = "", page = 10 } to this get pair_gone
+send Edit { buffer = opened_pair.buffer, name = "backspace", text = "", page = 10 } to editor_gene get pair_gone
 assert pair_gone.buffer.lines = ["ab"] and pair_gone.buffer.col = 2
-emit Edit { buffer = { lines = ["ab"], row = 0, col = 1, want = 1 }, name = "(", text = "(", page = 10 } to this get before_word
+send Edit { buffer = { lines = ["ab"], row = 0, col = 1, want = 1 }, name = "(", text = "(", page = 10 } to editor_gene get before_word
 assert before_word.buffer.lines = ["a(b"]
-emit Edit { buffer = { lines = ["x = "], row = 0, col = 4, want = 4 }, name = "\"", text = "\"", page = 10 } to this get quoted
+send Edit { buffer = { lines = ["x = "], row = 0, col = 4, want = 4 }, name = "\"", text = "\"", page = 10 } to editor_gene get quoted
 assert quoted.buffer.lines = ["x = \"\""] and quoted.buffer.col = 5
-emit Edit { buffer = { lines = ["don"], row = 0, col = 3, want = 3 }, name = "'", text = "'", page = 10 } to this get apostrophe
+send Edit { buffer = { lines = ["don"], row = 0, col = 3, want = 3 }, name = "'", text = "'", page = 10 } to editor_gene get apostrophe
 assert apostrophe.buffer.lines = ["don'"]
-emit Edit { buffer = { lines = ["abc"], row = 0, col = 3, want = 3, anchor = { row = 0, col = 0 } }, name = "[", text = "[", page = 10 } to this get wrapped
+send Edit { buffer = { lines = ["abc"], row = 0, col = 3, want = 3, anchor = { row = 0, col = 0 } }, name = "[", text = "[", page = 10 } to editor_gene get wrapped
 assert wrapped.buffer.lines = ["[abc]"] and wrapped.buffer.anchor = { row = 0, col = 1 } and wrapped.buffer.col = 4
 
 | Ctrl+D: the word at the cursor; again, the next same text, with a cursor
 | of its own; typing then goes in at every cursor; Escape keeps the first.
 multi = { lines = ["foo bar foo", "foo"], row = 0, col = 1, want = 1 }
-emit EditAll { buffer = multi, name = "ctrl+d", text = "", page = 10 } to this get pick1
+send EditAll { buffer = multi, name = "ctrl+d", text = "", page = 10 } to editor_gene get pick1
 assert pick1.buffer.anchor = { row = 0, col = 0 } and pick1.buffer.col = 3 and not pick1.changed
-emit EditAll { buffer = pick1.buffer, name = "ctrl+d", text = "", page = 10 } to this get pick2
+send EditAll { buffer = pick1.buffer, name = "ctrl+d", text = "", page = 10 } to editor_gene get pick2
 assert pick2.buffer.anchor = { row = 0, col = 8 } and pick2.buffer.col = 11
 assert pick2.buffer.extra = [{ row = 0, col = 3, want = 3, anchor = { row = 0, col = 0 } }]
-emit EditAll { buffer = pick2.buffer, name = "ctrl+d", text = "", page = 10 } to this get pick3
+send EditAll { buffer = pick2.buffer, name = "ctrl+d", text = "", page = 10 } to editor_gene get pick3
 assert pick3.buffer.row = 1 and pick3.buffer.anchor = { row = 1, col = 0 }
-emit Length { value = pick3.buffer.extra } to core get { value as extras }
+send Length { value = pick3.buffer.extra } to length_gene get { value as extras }
 assert extras = 2
-emit EditAll { buffer = pick3.buffer, name = "x", text = "x", page = 10 } to this get typed_all
+send EditAll { buffer = pick3.buffer, name = "x", text = "x", page = 10 } to editor_gene get typed_all
 assert typed_all.changed and typed_all.buffer.lines = ["x bar x", "x"]
 assert typed_all.buffer.row = 1 and typed_all.buffer.col = 1
-emit EditAll { buffer = typed_all.buffer, name = "escape", text = "", page = 10 } to this get one_left
+send EditAll { buffer = typed_all.buffer, name = "escape", text = "", page = 10 } to editor_gene get one_left
 assert one_left.buffer.extra = [] and one_left.buffer.row = 1
 | Enter and the moves at every cursor, each line counted again.
 two = { lines = ["ab", "cd"], row = 0, col = 1, want = 1, extra = [{ row = 1, col = 1, want = 1, anchor = null }] }
-emit EditAll { buffer = two, name = "enter", text = "", page = 10 } to this get split_all
+send EditAll { buffer = two, name = "enter", text = "", page = 10 } to editor_gene get split_all
 assert split_all.buffer.lines = ["a", "b", "c", "d"] and split_all.buffer.row = 1 and split_all.buffer.col = 0
 assert split_all.buffer.extra[0].row = 3 and split_all.buffer.extra[0].col = 0
-emit EditAll { buffer = split_all.buffer, name = "end", text = "", page = 10 } to this get ends
+send EditAll { buffer = split_all.buffer, name = "end", text = "", page = 10 } to editor_gene get ends
 assert ends.buffer.col = 1 and ends.buffer.extra[0].col = 1
-emit EditAll { buffer = ends.buffer, name = "backspace", text = "", page = 10 } to this get back_all
+send EditAll { buffer = ends.buffer, name = "backspace", text = "", page = 10 } to editor_gene get back_all
 assert back_all.buffer.lines = ["a", "", "c", ""]
 
 | VS Code's keys on Linux: Ctrl+Shift+Alt+↑/↓ copy the line (or the
 | selected lines) above / below; Shift+Alt+↑/↓ add a
 | cursor on the line above / below, the new one the cursor followed.
-emit Edit { buffer = { lines = ["a", "b"], row = 0, col = 1, want = 1 }, name = "ctrl+shift+alt+down", text = "", page = 10 } to this get copied_down
+send Edit { buffer = { lines = ["a", "b"], row = 0, col = 1, want = 1 }, name = "ctrl+shift+alt+down", text = "", page = 10 } to editor_gene get copied_down
 assert copied_down.changed and copied_down.buffer.lines = ["a", "a", "b"] and copied_down.buffer.row = 1 and copied_down.buffer.col = 1
-emit Edit { buffer = { lines = ["a", "b"], row = 1, col = 0, want = 0 }, name = "ctrl+shift+alt+up", text = "", page = 10 } to this get copied_up
+send Edit { buffer = { lines = ["a", "b"], row = 1, col = 0, want = 0 }, name = "ctrl+shift+alt+up", text = "", page = 10 } to editor_gene get copied_up
 assert copied_up.buffer.lines = ["a", "b", "b"] and copied_up.buffer.row = 1
-emit Edit { buffer = { lines = ["a", "b", "c"], row = 1, col = 1, want = 1, anchor = { row = 0, col = 0 } }, name = "ctrl+shift+alt+down", text = "", page = 10 } to this get block_copied
+send Edit { buffer = { lines = ["a", "b", "c"], row = 1, col = 1, want = 1, anchor = { row = 0, col = 0 } }, name = "ctrl+shift+alt+down", text = "", page = 10 } to editor_gene get block_copied
 assert block_copied.buffer.lines = ["a", "b", "a", "b", "c"] and block_copied.buffer.row = 3 and block_copied.buffer.anchor = { row = 2, col = 0 }
-emit EditAll { buffer = { lines = ["abc", "de", "fgh"], row = 0, col = 2, want = 2 }, name = "shift+alt+down", text = "", page = 10 } to this get cursor_below
+send EditAll { buffer = { lines = ["abc", "de", "fgh"], row = 0, col = 2, want = 2 }, name = "shift+alt+down", text = "", page = 10 } to editor_gene get cursor_below
 assert cursor_below.buffer.row = 1 and cursor_below.buffer.col = 2 and cursor_below.buffer.extra = [{ row = 0, col = 2, want = 2, anchor = null }]
-emit EditAll { buffer = cursor_below.buffer, name = "shift+alt+down", text = "", page = 10 } to this get cursor_below_two
+send EditAll { buffer = cursor_below.buffer, name = "shift+alt+down", text = "", page = 10 } to editor_gene get cursor_below_two
 assert cursor_below_two.buffer.row = 2
-emit EditAll { buffer = cursor_below_two.buffer, name = "X", text = "X", page = 10 } to this get typed_three
+send EditAll { buffer = cursor_below_two.buffer, name = "X", text = "X", page = 10 } to editor_gene get typed_three
 assert typed_three.buffer.lines = ["abXc", "deX", "fgXh"]
-emit EditAll { buffer = { lines = ["ab", "cd"], row = 1, col = 1, want = 1 }, name = "shift+alt+up", text = "", page = 10 } to this get cursor_above
+send EditAll { buffer = { lines = ["ab", "cd"], row = 1, col = 1, want = 1 }, name = "shift+alt+up", text = "", page = 10 } to editor_gene get cursor_above
 assert cursor_above.buffer.row = 0 and cursor_above.buffer.extra = [{ row = 1, col = 1, want = 1, anchor = null }]
-emit EditAll { buffer = cursor_above.buffer, name = "shift+alt+up", text = "", page = 10 } to this get none_above
+send EditAll { buffer = cursor_above.buffer, name = "shift+alt+up", text = "", page = 10 } to editor_gene get none_above
 assert none_above.buffer.row = 0 and none_above.buffer.extra = [{ row = 1, col = 1, want = 1, anchor = null }]
 
 | Ctrl+Shift+arrows select: ←/→ a word at a time, ↑/↓ a line.
-emit Edit { buffer = { lines = ["emit Print to con", "x"], row = 0, col = 0, want = 0 }, name = "ctrl+shift+right", text = "", page = 10 } to this get word_selected
+send Edit { buffer = { lines = ["emit Print to con", "x"], row = 0, col = 0, want = 0 }, name = "ctrl+shift+right", text = "", page = 10 } to editor_gene get word_selected
 assert word_selected.buffer.anchor = { row = 0, col = 0 } and word_selected.buffer.col = 4
-emit Edit { buffer = word_selected.buffer, name = "ctrl+shift+down", text = "", page = 10 } to this get line_selected
+send Edit { buffer = word_selected.buffer, name = "ctrl+shift+down", text = "", page = 10 } to editor_gene get line_selected
 assert line_selected.buffer.anchor = { row = 0, col = 0 } and line_selected.buffer.row = 1 and line_selected.buffer.col = 1
-emit Edit { buffer = line_selected.buffer, name = "ctrl+shift+up", text = "", page = 10 } to this get back_up
+send Edit { buffer = line_selected.buffer, name = "ctrl+shift+up", text = "", page = 10 } to editor_gene get back_up
 assert back_up.buffer.anchor = { row = 0, col = 0 } and back_up.buffer.row = 0

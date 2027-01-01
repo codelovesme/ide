@@ -46,16 +46,16 @@ sizes = [
 | The `json` organelle, handed over when the ide links it.
 parser = null
 
-SettingsUses { json } =>
+SettingsUses { json ∈ Any } =>
     parser = json
     return Using
 
 | `text` (the file, or null when there is none) as settings. Answers
 | `Prefs { values, problem }`: every setting with a good value, and what
 | was wrong, if anything (`""` when nothing was).
-ReadSettings { text } =>
+ReadSettings { text ∈ String ∪ Null } =>
     if text = null, return Prefs { values = defaults, problem = "" }
-    emit Parse { text = text } to parser get parsed
+    send Parse { text = text } to parser get parsed
     if parsed ∈ Exception
         return Prefs { values = defaults, problem = "settings.json is not valid JSON — using the defaults" }
     given = parsed.value
@@ -73,18 +73,15 @@ ReadSettings { text } =>
     loop track over sizes
         size = given[track.key]
         if size = null and track.old ≠ "", size = given[track.old]
-        good = size ∈ Number
-        if good, good = size ≥ track.least
+        good = false
+        if size ∈ Number, good = size ≥ track.least
         if good, values = values + { "$track.key" = size }
         if size ≠ null and not good, wrong += track.key + " (" + track.least + " or more)"
     shell = given["terminal.integrated.shell"]
     if shell ∈ String, values = values + { "terminal.integrated.shell" = shell }
     if shell ≠ null and shell ∉ String, wrong += "terminal.integrated.shell (a program's path)"
     skips = given["terminal.integrated.commandsToSkipShell"]
-    good_skips = skips ∈ Array
-    if good_skips
-        loop one over skips
-            if one ∉ String, good_skips = false
+    good_skips = skips ∈ Array of String
     if good_skips, values = values + { "terminal.integrated.commandsToSkipShell" = skips }
     if skips ≠ null and not good_skips, wrong += "terminal.integrated.commandsToSkipShell (a list of command ids)"
     terminal_at = given["terminal.location"]
@@ -100,6 +97,6 @@ ReadSettings { text } =>
     return Prefs { values = values, problem = problem }
 
 | `values` as the text of settings.json.
-WriteSettings { values } =>
-    emit Stringify { value = values, pretty = true } to parser get text
-    return SettingsText { text = text.value + "\n" }
+WriteSettings { values ∈ Object } =>
+    send Stringify { value = values, pretty = true } to parser get text
+    return SettingsText { text = (text.value as String) + "\n" }

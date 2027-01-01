@@ -1,23 +1,438 @@
 {
   "modules": {
+    "arrays": {
+      "name": "arrays",
+      "version": "3.0.0",
+      "source": "https://github.com/codelovesme/code/releases/tag/v3.0.0",
+      "asset": "arrays-linux-x86_64.so",
+      "sha256": "3283d40bdadf01649aca8a0737f29bca0d3afb2a9cca292d1dd4a8e6623c3fc3",
+      "handlers": [
+        "Length",
+        "Contains",
+        "IndexOf",
+        "Reverse",
+        "Unique",
+        "Slice",
+        "Sort",
+        "Range",
+        "Sum",
+        "Min",
+        "Max"
+      ],
+      "capabilities": {
+        "schema_version": 2,
+        "handler_contracts": [
+          {
+            "name": "Length",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "Array"
+              }
+            ],
+            "answers": [
+              {
+                "name": "LengthResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Contains",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "Array"
+              },
+              {
+                "wire_name": "item",
+                "type": "Any"
+              }
+            ],
+            "answers": [
+              {
+                "name": "ContainsResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "IndexOf",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "Array"
+              },
+              {
+                "wire_name": "item",
+                "type": "Any"
+              }
+            ],
+            "answers": [
+              {
+                "name": "IndexOfResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Reverse",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "Array"
+              }
+            ],
+            "answers": [
+              {
+                "name": "ReverseResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Array"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Unique",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "Array"
+              }
+            ],
+            "answers": [
+              {
+                "name": "UniqueResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Array"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Slice",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "Array"
+              },
+              {
+                "wire_name": "start",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "end",
+                "type": "Number ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "SliceResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Array"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Sort",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "Array"
+              },
+              {
+                "wire_name": "by",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "descending",
+                "type": "Boolean ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "SortResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Array"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Range",
+            "fields": [
+              {
+                "wire_name": "from",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "until",
+                "type": "Number"
+              },
+              {
+                "wire_name": "step",
+                "type": "Number ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "RangeResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Array of Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Sum",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "Array of Number"
+              }
+            ],
+            "answers": [
+              {
+                "name": "SumResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Min",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "Array of Number"
+              }
+            ],
+            "answers": [
+              {
+                "name": "MinResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Number ∪ Null"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Max",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "Array of Number"
+              }
+            ],
+            "answers": [
+              {
+                "name": "MaxResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Number ∪ Null"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "global": false,
+      "static_archive": {
+        "asset": "arrays-linux-x86_64.a",
+        "sha256": "d4650d5e6258986c986fcac4eb0d8258b35482d70e6c3099631df7fd27607ffb",
+        "link": [
+          "-lgcc_s",
+          "-lutil",
+          "-lrt",
+          "-lpthread",
+          "-lm",
+          "-ldl",
+          "-lc"
+        ]
+      }
+    },
     "env": {
       "name": "env",
-      "version": "2.9.0",
-      "source": "https://github.com/codelovesme/code/releases/tag/v2.9.0",
+      "version": "3.0.0",
+      "source": "https://github.com/codelovesme/code/releases/tag/v3.0.0",
       "asset": "env-linux-x86_64.so",
-      "sha256": "e280daed548bdd55414732ef0287b5868b732c9012623e4aecdcb35ed7a10afb",
+      "sha256": "442730195d404bb94811d05e8a88978b7bb61e48811c2b6af21f339037941e6d",
       "handlers": [
+        "Config",
         "Get",
-        "Require"
+        "Require",
+        "Args"
       ],
-      "global": false
+      "setup": "Config",
+      "capabilities": {
+        "schema_version": 2,
+        "handler_contracts": [
+          {
+            "name": "Config",
+            "fields": [
+              {
+                "wire_name": "file",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "ConfigResult",
+                "fields": [
+                  {
+                    "wire_name": "ok",
+                    "type": "Boolean"
+                  },
+                  {
+                    "wire_name": "file",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "names",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Get",
+            "fields": [
+              {
+                "wire_name": "name",
+                "type": "String"
+              },
+              {
+                "wire_name": "default",
+                "type": "Any"
+              }
+            ],
+            "answers": [
+              {
+                "name": "EnvResult",
+                "fields": [
+                  {
+                    "wire_name": "name",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "value",
+                    "type": "Any"
+                  },
+                  {
+                    "wire_name": "found",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Require",
+            "fields": [
+              {
+                "wire_name": "name",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "EnvResult",
+                "fields": [
+                  {
+                    "wire_name": "name",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "value",
+                    "type": "Any"
+                  },
+                  {
+                    "wire_name": "found",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Args",
+            "fields": [],
+            "answers": [
+              {
+                "name": "ArgsResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Array of String"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "global": false,
+      "static_archive": {
+        "asset": "env-linux-x86_64.a",
+        "sha256": "486deb0c35b614fb270c2af1ed1c03110e609df69e625f5cd0a65b10f5c28497",
+        "link": [
+          "-lgcc_s",
+          "-lutil",
+          "-lrt",
+          "-lpthread",
+          "-lm",
+          "-ldl",
+          "-lc"
+        ]
+      }
     },
     "fs": {
       "name": "fs",
-      "version": "2.9.0",
-      "source": "https://github.com/codelovesme/code/releases/tag/v2.9.0",
+      "version": "3.0.0",
+      "source": "https://github.com/codelovesme/code/releases/tag/v3.0.0",
       "asset": "fs-linux-x86_64.so",
-      "sha256": "f5002728e04de3103837bea2ac5fd4115e8398c73ed756989cbd814017a32a2c",
+      "sha256": "1a1b3c7715aba4548d160bee775f6d44acccb6c78248eafe02911a4afdf9fe33",
       "handlers": [
         "Config",
         "ReadFile",
@@ -29,39 +444,412 @@
         "Exists"
       ],
       "setup": "Config",
-      "global": false
+      "capabilities": {
+        "schema_version": 2,
+        "handler_contracts": [
+          {
+            "name": "Config",
+            "fields": [
+              {
+                "wire_name": "base_path",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "ConfigResult",
+                "fields": [
+                  {
+                    "wire_name": "ok",
+                    "type": "Boolean"
+                  },
+                  {
+                    "wire_name": "base_path",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "ReadFile",
+            "fields": [
+              {
+                "wire_name": "path",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "FileContent",
+                "fields": [
+                  {
+                    "wire_name": "path",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "content",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "WriteFile",
+            "fields": [
+              {
+                "wire_name": "path",
+                "type": "String"
+              },
+              {
+                "wire_name": "content",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "WriteResult",
+                "fields": [
+                  {
+                    "wire_name": "path",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "bytes",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "DeleteFile",
+            "fields": [
+              {
+                "wire_name": "path",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "DeleteResult",
+                "fields": [
+                  {
+                    "wire_name": "path",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "existed",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "CreateDir",
+            "fields": [
+              {
+                "wire_name": "path",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "CreateDirResult",
+                "fields": [
+                  {
+                    "wire_name": "path",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "RemoveDir",
+            "fields": [
+              {
+                "wire_name": "path",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "RemoveDirResult",
+                "fields": [
+                  {
+                    "wire_name": "path",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "existed",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "ListDir",
+            "fields": [
+              {
+                "wire_name": "path",
+                "type": "String ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "DirListing",
+                "fields": [
+                  {
+                    "wire_name": "path",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "entries",
+                    "type": "Array of { name ∈ String, is_dir ∈ Boolean }"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Exists",
+            "fields": [
+              {
+                "wire_name": "path",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "ExistsResult",
+                "fields": [
+                  {
+                    "wire_name": "path",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "exists",
+                    "type": "Boolean"
+                  },
+                  {
+                    "wire_name": "is_file",
+                    "type": "Boolean"
+                  },
+                  {
+                    "wire_name": "is_dir",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "global": false,
+      "static_archive": {
+        "asset": "fs-linux-x86_64.a",
+        "sha256": "1ccc17cb4cea3a13e618b4d535750da44e621e1aa34fcd53b4a42d45692574c3",
+        "link": [
+          "-lgcc_s",
+          "-lutil",
+          "-lrt",
+          "-lpthread",
+          "-lm",
+          "-ldl",
+          "-lc"
+        ]
+      }
     },
     "http_server": {
       "name": "http_server",
-      "version": "2.9.0",
-      "source": "https://github.com/codelovesme/code/releases/tag/v2.9.0",
+      "version": "3.0.0",
+      "source": "https://github.com/codelovesme/code/releases/tag/v3.0.0",
       "asset": "http_server-linux-x86_64.so",
-      "sha256": "4901881a2eb3b299bf69bfc2312bd8a5a25b695392a4efe6f4f254ff4ad35e0d",
+      "sha256": "1de19da8971c41055c19efb55cc35b808965215fc0c9858434490be83bc1dcfb",
       "handlers": [
         "Config",
-        "Listen"
+        "Listen",
+        "Stop"
       ],
       "setup": "Config",
-      "global": false
+      "capabilities": {
+        "schema_version": 2,
+        "handler_contracts": [
+          {
+            "name": "Config",
+            "fields": [
+              {
+                "wire_name": "host",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "port",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "max_body_bytes",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "response_timeout_seconds",
+                "type": "Number ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "ConfigResult",
+                "fields": [
+                  {
+                    "wire_name": "ok",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Listen",
+            "fields": [],
+            "answers": [
+              {
+                "name": "ListenResult",
+                "fields": [
+                  {
+                    "wire_name": "ok",
+                    "type": "Boolean"
+                  },
+                  {
+                    "wire_name": "port",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "message",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Stop",
+            "fields": [],
+            "answers": [
+              {
+                "name": "StopResult",
+                "fields": [
+                  {
+                    "wire_name": "ok",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "global": false,
+      "static_archive": {
+        "asset": "http_server-linux-x86_64.a",
+        "sha256": "7dbc25956a736f00365fb33bf8bbcb29aadd0df7860b61821b0b441e8050fc45",
+        "link": [
+          "-lgcc_s",
+          "-lutil",
+          "-lrt",
+          "-lpthread",
+          "-lm",
+          "-ldl",
+          "-lc"
+        ]
+      }
     },
     "json": {
       "name": "json",
-      "version": "2.9.0",
-      "source": "https://github.com/codelovesme/code/releases/tag/v2.9.0",
+      "version": "3.0.0",
+      "source": "https://github.com/codelovesme/code/releases/tag/v3.0.0",
       "asset": "json-linux-x86_64.so",
-      "sha256": "f5b25f2dc157cd1afab3ba3369a17fe03180ea0bfb8f90972226e01ac7eadc05",
+      "sha256": "5ea16410e66b00acfaa5282bb67e8960c5833c444f3fe757fd49b7add017379c",
       "handlers": [
         "Parse",
         "Stringify"
       ],
-      "global": false
+      "capabilities": {
+        "schema_version": 2,
+        "handler_contracts": [
+          {
+            "name": "Parse",
+            "fields": [
+              {
+                "wire_name": "text",
+                "type": "String"
+              },
+              {
+                "wire_name": "wide_as_text",
+                "type": "Boolean ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "ParseResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Any"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Stringify",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "Any"
+              },
+              {
+                "wire_name": "pretty",
+                "type": "Boolean ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "StringifyResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "global": false,
+      "static_archive": {
+        "asset": "json-linux-x86_64.a",
+        "sha256": "4ee8f0089727fbb45524d344d8c53539ad42bad5aac090fc0bdd952a8a105dd9",
+        "link": [
+          "-lgcc_s",
+          "-lutil",
+          "-lrt",
+          "-lpthread",
+          "-lm",
+          "-ldl",
+          "-lc"
+        ]
+      }
     },
     "process": {
       "name": "process",
-      "version": "2.9.0",
-      "source": "https://github.com/codelovesme/code/releases/tag/v2.9.0",
+      "version": "3.0.0",
+      "source": "https://github.com/codelovesme/code/releases/tag/v3.0.0",
       "asset": "process-linux-x86_64.so",
-      "sha256": "08d4763bee3dd9a88cb81531f836a76d2c8569c2650fe3fe16700c521e20cbde",
+      "sha256": "f8cd933b18afe121f12ae9f89e7d4066adc736e92ef7fc833ae68e7c5460539e",
       "handlers": [
         "Run",
         "Spawn",
@@ -71,74 +859,1302 @@
         "Kill",
         "List"
       ],
-      "global": false
+      "capabilities": {
+        "schema_version": 2,
+        "handler_contracts": [
+          {
+            "name": "Run",
+            "fields": [
+              {
+                "wire_name": "command",
+                "type": "String"
+              },
+              {
+                "wire_name": "args",
+                "type": "Array of String ∪ Null"
+              },
+              {
+                "wire_name": "cwd",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "env",
+                "type": "Object ∪ Null"
+              },
+              {
+                "wire_name": "stdin",
+                "type": "String ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "RunResult",
+                "fields": [
+                  {
+                    "wire_name": "code",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "success",
+                    "type": "Boolean"
+                  },
+                  {
+                    "wire_name": "stdout",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "stderr",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Spawn",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "String"
+              },
+              {
+                "wire_name": "command",
+                "type": "String"
+              },
+              {
+                "wire_name": "args",
+                "type": "Array of String ∪ Null"
+              },
+              {
+                "wire_name": "cwd",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "env",
+                "type": "Object ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "SpawnResult",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "pid",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Status",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "StatusResult",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "alive",
+                    "type": "Boolean"
+                  },
+                  {
+                    "wire_name": "code",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "status",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Wait",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "StatusResult",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "alive",
+                    "type": "Boolean"
+                  },
+                  {
+                    "wire_name": "code",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "status",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "WaitFor",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "StatusResult",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "alive",
+                    "type": "Boolean"
+                  },
+                  {
+                    "wire_name": "code",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "status",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Kill",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "KillResult",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "killed",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "List",
+            "fields": [],
+            "answers": [
+              {
+                "name": "ProcessList",
+                "fields": [
+                  {
+                    "wire_name": "processes",
+                    "type": "Array of { id ∈ String, command ∈ String, alive ∈ Boolean, status ∈ String }"
+                  },
+                  {
+                    "wire_name": "count",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "global": false,
+      "static_archive": {
+        "asset": "process-linux-x86_64.a",
+        "sha256": "2d4f7317b74de26534fca68bc8a9d7ab62fddf24ab780805a517ac8ee556904d",
+        "link": [
+          "-lgcc_s",
+          "-lutil",
+          "-lrt",
+          "-lpthread",
+          "-lm",
+          "-ldl",
+          "-lc"
+        ]
+      }
     },
     "pty": {
       "name": "pty",
-      "version": "2.9.0",
-      "source": "https://github.com/codelovesme/code/releases/tag/v2.9.0",
+      "version": "3.0.0",
+      "source": "https://github.com/codelovesme/code/releases/tag/v3.0.0",
       "asset": "pty-linux-x86_64.so",
-      "sha256": "6c25dedaf6c2ea6893cd4ccbddda450e1dc9b03255dc0bfc8098cbb1bbdb2bda",
+      "sha256": "87dc072797189abaadff299293bf1bdab91f73ade3f54d711206b554aee9223d",
       "handlers": [
         "Open",
         "Type",
+        "Paste",
+        "Mouse",
         "Write",
         "Resize",
         "Screen",
-        "Close",
-        "Paste",
-        "Mouse"
+        "Close"
       ],
-      "global": false
+      "capabilities": {
+        "schema_version": 2,
+        "handler_contracts": [
+          {
+            "name": "Open",
+            "fields": [
+              {
+                "wire_name": "cols",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "rows",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "command",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "args",
+                "type": "Array of String ∪ Null"
+              },
+              {
+                "wire_name": "cwd",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "env",
+                "type": "Object ∪ Null"
+              },
+              {
+                "wire_name": "scrollback",
+                "type": "Number ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "TerminalOpened",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Type",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "Number"
+              },
+              {
+                "wire_name": "name",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "text",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "event",
+                "type": "String ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "Typed",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "bytes",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Paste",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "Number"
+              },
+              {
+                "wire_name": "text",
+                "type": "String ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "Pasted",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "bytes",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mouse",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "Number"
+              },
+              {
+                "wire_name": "kind",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "button",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "row",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "col",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "mods",
+                "type": "String ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "MouseSent",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "sent",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Write",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "Number"
+              },
+              {
+                "wire_name": "data",
+                "type": "String ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "Written",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "bytes",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Resize",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "Number"
+              },
+              {
+                "wire_name": "cols",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "rows",
+                "type": "Number ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "Resized",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Screen",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "Number"
+              },
+              {
+                "wire_name": "scroll",
+                "type": "Number ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "TerminalScreen",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "lines",
+                    "type": "Array of Array of { text ∈ String, fg ∈ Array of Number ∪ Null, bg ∈ Array of Number ∪ Null, bold ∈ Boolean ∪ Null }"
+                  },
+                  {
+                    "wire_name": "cursor_row",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "cursor_col",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "cursor_visible",
+                    "type": "Boolean"
+                  },
+                  {
+                    "wire_name": "alive",
+                    "type": "Boolean"
+                  },
+                  {
+                    "wire_name": "code",
+                    "type": "Number ∪ Null"
+                  },
+                  {
+                    "wire_name": "scrolled",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "title",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "alternate",
+                    "type": "Boolean"
+                  },
+                  {
+                    "wire_name": "mouse",
+                    "type": "String"
+                  },
+                  {
+                    "wire_name": "keys",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Close",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "Number"
+              }
+            ],
+            "answers": [
+              {
+                "name": "Closed",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "global": false,
+      "static_archive": {
+        "asset": "pty-linux-x86_64.a",
+        "sha256": "3022bf2afab4a41486a7a2bf742874343244b0e0cc486bdb257250d37020b9ba",
+        "link": [
+          "-lgcc_s",
+          "-lutil",
+          "-lrt",
+          "-lpthread",
+          "-lm",
+          "-ldl",
+          "-lc"
+        ]
+      }
     },
     "strings": {
       "name": "strings",
-      "version": "2.9.0",
-      "source": "https://github.com/codelovesme/code/releases/tag/v2.9.0",
+      "version": "3.0.0",
+      "source": "https://github.com/codelovesme/code/releases/tag/v3.0.0",
       "asset": "strings-linux-x86_64.so",
-      "sha256": "c9edcbf96ae98f3ad4d0918ee60df8644ad17867bce63ce7a80e81e9b4771e07",
+      "sha256": "5f12925829973f41cc5852635f3d14f31c25b424b4102e4e578b95686a200c58",
       "handlers": [
         "Shout",
+        "Trim",
+        "Upper",
+        "Lower",
         "Echo",
         "Split",
         "Join",
-        "Trim",
-        "Upper",
-        "Lower"
+        "Length",
+        "Characters",
+        "Contains",
+        "StartsWith",
+        "EndsWith",
+        "IndexOf",
+        "Compare",
+        "Replace",
+        "Slice",
+        "Pad",
+        "EncodeUri",
+        "DecodeUri"
       ],
-      "global": false
+      "capabilities": {
+        "schema_version": 2,
+        "handler_contracts": [
+          {
+            "name": "Shout",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "ShoutResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Trim",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "TrimResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Upper",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "UpperResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Lower",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "LowerResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Echo",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "Any"
+              }
+            ],
+            "answers": [
+              {
+                "name": "EchoResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Any"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Split",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              },
+              {
+                "wire_name": "separator",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "SplitResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Array of String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Join",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "Array of String"
+              },
+              {
+                "wire_name": "separator",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "JoinResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Length",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "LengthResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Characters",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "CharactersResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Array of String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Contains",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              },
+              {
+                "wire_name": "search",
+                "type": "String"
+              },
+              {
+                "wire_name": "ignore_case",
+                "type": "Boolean ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "ContainsResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "StartsWith",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              },
+              {
+                "wire_name": "search",
+                "type": "String"
+              },
+              {
+                "wire_name": "ignore_case",
+                "type": "Boolean ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "StartsWithResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "EndsWith",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              },
+              {
+                "wire_name": "search",
+                "type": "String"
+              },
+              {
+                "wire_name": "ignore_case",
+                "type": "Boolean ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "EndsWithResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "IndexOf",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              },
+              {
+                "wire_name": "search",
+                "type": "String"
+              },
+              {
+                "wire_name": "ignore_case",
+                "type": "Boolean ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "IndexOfResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Compare",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              },
+              {
+                "wire_name": "other",
+                "type": "String"
+              },
+              {
+                "wire_name": "ignore_case",
+                "type": "Boolean ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "CompareResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Replace",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              },
+              {
+                "wire_name": "search",
+                "type": "String"
+              },
+              {
+                "wire_name": "replacement",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "ReplaceResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Slice",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              },
+              {
+                "wire_name": "start",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "end",
+                "type": "Number ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "SliceResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Pad",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              },
+              {
+                "wire_name": "width",
+                "type": "Number"
+              },
+              {
+                "wire_name": "fill",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "side",
+                "type": "String ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "PadResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "EncodeUri",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "EncodeUriResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "DecodeUri",
+            "fields": [
+              {
+                "wire_name": "value",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "DecodeUriResult",
+                "fields": [
+                  {
+                    "wire_name": "value",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "global": false,
+      "static_archive": {
+        "asset": "strings-linux-x86_64.a",
+        "sha256": "669876d7786cee8e0b1eb17f9fab55dde0e2e4f0ef19fb6cac35ee5c28657b60",
+        "link": [
+          "-lgcc_s",
+          "-lutil",
+          "-lrt",
+          "-lpthread",
+          "-lm",
+          "-ldl",
+          "-lc"
+        ]
+      }
     },
     "syntax": {
       "name": "syntax",
-      "version": "2.9.0",
-      "source": "https://github.com/codelovesme/code/releases/tag/v2.9.0",
+      "version": "3.0.0",
+      "source": "https://github.com/codelovesme/code/releases/tag/v3.0.0",
       "asset": "syntax-linux-x86_64.so",
-      "sha256": "e71a5ba41a0a6651bdfb337110c98f19fc501a62901b9e68f1afebb264f1ea72",
+      "sha256": "c3218e99968fc521ebc35e57a9f9fe2e52142c395b37f220b3ff54bdb34948e0",
       "handlers": [
-        "Highlight"
+        "Highlight",
+        "Symbol"
       ],
-      "global": false
+      "capabilities": {
+        "schema_version": 2,
+        "handler_contracts": [
+          {
+            "name": "Highlight",
+            "fields": [
+              {
+                "wire_name": "source",
+                "type": "String"
+              },
+              {
+                "wire_name": "from",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "until",
+                "type": "Number ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "Highlighted",
+                "fields": [
+                  {
+                    "wire_name": "lines",
+                    "type": "Array of Array of { col ∈ Number, len ∈ Number, kind ∈ String }"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Symbol",
+            "fields": [
+              {
+                "wire_name": "before",
+                "type": "String"
+              }
+            ],
+            "answers": [
+              {
+                "name": "SymbolResult",
+                "fields": [
+                  {
+                    "wire_name": "typed",
+                    "type": "String ∪ Null"
+                  },
+                  {
+                    "wire_name": "symbol",
+                    "type": "String ∪ Null"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "global": false,
+      "static_archive": {
+        "asset": "syntax-linux-x86_64.a",
+        "sha256": "e828ccb052d987eb5e8e778e60b67667c1e3e47f46dd963155fac4a2f44bc7d0",
+        "link": [
+          "-lgcc_s",
+          "-lutil",
+          "-lrt",
+          "-lpthread",
+          "-lm",
+          "-ldl",
+          "-lc"
+        ]
+      }
     },
     "tty": {
       "name": "tty",
-      "version": "2.9.0",
-      "source": "https://github.com/codelovesme/code/releases/tag/v2.9.0",
+      "version": "3.0.0",
+      "source": "https://github.com/codelovesme/code/releases/tag/v3.0.0",
       "asset": "tty-linux-x86_64.so",
-      "sha256": "312cc5012f955ccf644b8b2319eb92eb9f8598cc2b2c0931bb9ca570b1834fec",
+      "sha256": "8656e2c3c2d8b330859ed36d39fe0b5f40bbc4bd63db1dda64049c7cb9eb269d",
       "handlers": [
         "Start",
-        "Stop",
         "Draw",
-        "Size"
+        "Size",
+        "Stop"
       ],
-      "global": false
+      "capabilities": {
+        "schema_version": 2,
+        "handler_contracts": [
+          {
+            "name": "Start",
+            "fields": [
+              {
+                "wire_name": "key",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "resize",
+                "type": "String ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "StartResult",
+                "fields": [
+                  {
+                    "wire_name": "cols",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "rows",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Draw",
+            "fields": [
+              {
+                "wire_name": "rows",
+                "type": "Array ∪ Null"
+              },
+              {
+                "wire_name": "overlays",
+                "type": "Array of Object ∪ Null"
+              },
+              {
+                "wire_name": "cursor_row",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "cursor_col",
+                "type": "Number ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "DrawResult",
+                "fields": [
+                  {
+                    "wire_name": "rows",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Size",
+            "fields": [],
+            "answers": [
+              {
+                "name": "SizeResult",
+                "fields": [
+                  {
+                    "wire_name": "cols",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "rows",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Stop",
+            "fields": [],
+            "answers": [
+              {
+                "name": "StopResult",
+                "fields": [
+                  {
+                    "wire_name": "ok",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "global": false,
+      "static_archive": {
+        "asset": "tty-linux-x86_64.a",
+        "sha256": "1e31310f2fe3d3837819ef384df799f71d54cb01fff83334099c886828a384ac",
+        "link": [
+          "-lgcc_s",
+          "-lutil",
+          "-lrt",
+          "-lpthread",
+          "-lm",
+          "-ldl",
+          "-lc"
+        ]
+      }
     },
     "window": {
       "name": "window",
-      "version": "2.10.0",
-      "source": "https://github.com/codelovesme/code/releases/tag/v2.10.0",
+      "version": "3.0.0",
+      "source": "https://github.com/codelovesme/code/releases/tag/v3.0.0",
       "asset": "window-linux-x86_64.so",
-      "sha256": "5d725aeba9ee9a676b9377464f4e9ec16484567afa6dbc42c510f9593528205c",
+      "sha256": "e0f2e917c64ab732f9f5815d5c04bcbafadf9c8f3524266b102c9cce93350b5d",
       "handlers": [
         "Open",
         "Draw",
@@ -151,7 +2167,337 @@
         "Copy",
         "Paste"
       ],
-      "global": false
+      "capabilities": {
+        "schema_version": 2,
+        "handler_contracts": [
+          {
+            "name": "Open",
+            "fields": [
+              {
+                "wire_name": "title",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "app_id",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "cols",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "rows",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "font",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "bold_font",
+                "type": "String ∪ Null"
+              },
+              {
+                "wire_name": "font_size",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "headless",
+                "type": "Boolean ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "WindowOpened",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "cols",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "rows",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "cell_width",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "cell_height",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Draw",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "Number"
+              },
+              {
+                "wire_name": "rows",
+                "type": "Array ∪ Null"
+              },
+              {
+                "wire_name": "overlays",
+                "type": "Array of Object ∪ Null"
+              },
+              {
+                "wire_name": "cursor_row",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "cursor_col",
+                "type": "Number ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "Drawn",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Title",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "Number"
+              },
+              {
+                "wire_name": "text",
+                "type": "String ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "Titled",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Font",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "Number"
+              },
+              {
+                "wire_name": "size",
+                "type": "Number"
+              }
+            ],
+            "answers": [
+              {
+                "name": "FontSized",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "cell_width",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "cell_height",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Size",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "Number"
+              }
+            ],
+            "answers": [
+              {
+                "name": "WindowSize",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "cols",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "rows",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "cell_width",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "cell_height",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "width",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "height",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Text",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "Number"
+              }
+            ],
+            "answers": [
+              {
+                "name": "WindowText",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "rows",
+                    "type": "Array of String"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Pixel",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "Number"
+              },
+              {
+                "wire_name": "x",
+                "type": "Number ∪ Null"
+              },
+              {
+                "wire_name": "y",
+                "type": "Number ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "WindowPixel",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  },
+                  {
+                    "wire_name": "rgb",
+                    "type": "Array of Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Close",
+            "fields": [
+              {
+                "wire_name": "id",
+                "type": "Number"
+              }
+            ],
+            "answers": [
+              {
+                "name": "Closed",
+                "fields": [
+                  {
+                    "wire_name": "id",
+                    "type": "Number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Copy",
+            "fields": [
+              {
+                "wire_name": "text",
+                "type": "String ∪ Null"
+              }
+            ],
+            "answers": [
+              {
+                "name": "Copied",
+                "fields": [
+                  {
+                    "wire_name": "ok",
+                    "type": "Boolean"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Paste",
+            "fields": [],
+            "answers": [
+              {
+                "name": "Pasted",
+                "fields": [
+                  {
+                    "wire_name": "text",
+                    "type": "String"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "global": false,
+      "static_archive": {
+        "asset": "window-linux-x86_64.a",
+        "sha256": "997e8061e5b08fff7cb7c81f7b328173de20760822d8125a04668e92c04ed2c4",
+        "link": [
+          "-ldl",
+          "-lgcc_s",
+          "-lutil",
+          "-lrt",
+          "-lpthread",
+          "-lm",
+          "-ldl",
+          "-lc"
+        ]
+      }
     }
   }
 }

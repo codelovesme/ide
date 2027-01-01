@@ -12,6 +12,71 @@
 | (which gets most keys, see `HandleKey`). Then the screen is drawn again.
 | Anything that fails lands in the status bar, not silence.
 
+link "editor.gene.code" as editor_gene
+link "keys.gene.code" as keys_gene
+link "length.gene.code" as length_gene
+link "menu.gene.code" as menu_gene
+link "render.gene.code" as render_gene
+link "settings.gene.code" as settings_gene
+link "tabs.gene.code" as tabs_gene
+link "tree.gene.code" as tree_gene
+
+type Cell = { row ∈ Number, col ∈ Number }
+type Cursor = { row ∈ Number, col ∈ Number, want ∈ Number ∪ Null, anchor ∈ Cell ∪ Null, … }
+type Edit = { lines ∈ Array of String, row ∈ Number, col ∈ Number }
+type View = {
+    kind ∈ String
+    path ∈ String
+    store ∈ String
+    dirty ∈ Boolean ∪ Null
+    id ∈ Number ∪ Null
+    control_id ∈ String ∪ Null
+    …
+}
+type Group = { slot ∈ String, tabs ∈ Array of View, active ∈ Number, … }
+type File = {
+    kind ∈ String
+    path ∈ String
+    store ∈ String
+    lines ∈ Array of String
+    row ∈ Number
+    col ∈ Number
+    want ∈ Number ∪ Null
+    top ∈ Number ∪ Null
+    left ∈ Number ∪ Null
+    anchor ∈ Cell ∪ Null
+    extra ∈ Array of Cursor ∪ Null
+    dirty ∈ Boolean
+    readonly ∈ Boolean
+    undo ∈ Array of Edit ∪ Null
+    redo ∈ Array of Edit ∪ Null
+    …
+}
+type Node = { path ∈ String, name ∈ String, depth ∈ Number, is_dir ∈ Boolean, open ∈ Boolean, … }
+type Entries = Array of { name ∈ String, is_dir ∈ Boolean, … }
+type Prompt = {
+    kind ∈ String
+    label ∈ String
+    text ∈ String
+    files ∈ Array of String ∪ Null
+    matches ∈ Array of String ∪ Null
+    sel ∈ Number ∪ Null
+    find ∈ String ∪ Null
+    dir ∈ String ∪ Null
+    …
+}
+type Hidden = Array of { slot ∈ String, view ∈ View, active ∈ Boolean }
+type Keytable = { keys ∈ Object, prefixes ∈ Object, labels ∈ Object of String, … }
+type Control = {
+    session ∈ String
+    descriptor ∈ String
+    helper ∈ String
+    bashrc ∈ String
+    bin ∈ String
+    token ∈ String
+    …
+}
+
 folder = ""
 cols = 80
 rows = 24
@@ -19,7 +84,7 @@ running = false
 
 | The explorer: the visible rows (see tree.gene.code), the selected one,
 | and the first one showing.
-tree = []
+tree ∈ Array of Node = []
 tree_sel = 0
 tree_top = 0
 tree_page = 20
@@ -29,7 +94,7 @@ tree_picked = false
 
 | Everything open, as tabs in groups, each group in a slot (see
 | tabs.gene.code), and the group with the focus.
-groups = []
+groups ∈ Array of Group = []
 current = 0
 
 | The explorer's tab, and the slot it goes back to when shown again.
@@ -38,18 +103,18 @@ explorer_view = { kind = "explorer", path = "Explorer", store = "view" }
 | The file the focused group shows, taken out of its tab while it is worked
 | on: `{ path, store, lines, row, col, want, top, left, dirty, readonly }`.
 | `Stash` puts it back, `Unstash` takes the next one out.
-file = null
+file ∈ File ∪ Null = null
 editor_page = 20
-undo = []
-redo = []
+undo ∈ Array of Edit = []
+redo ∈ Array of Edit = []
 last_edit = ""
 
 | What has the keys: the focused tab's kind — "tree" (the explorer),
 | "editor" (a file), "terminal", or "none" when nothing is open.
-voice_terminal = null
+voice_terminal ∈ Number ∪ Null = null
 focus = "none"
-menu = null
-prompt = null
+menu ∈ { index ∈ Number, item ∈ Number } ∪ Null = null
+prompt ∈ Prompt ∪ Null = null
 message = ""
 chord = ""
 explorer_slot = "l"
@@ -60,7 +125,7 @@ max_undo = 200
 | Forward): `{ path, row, col }` spots, `spot_at` the one in use. A spot is
 | kept when the cursor goes to another file or 10 or more lines away; a
 | smaller move just moves the spot. `navigating` while going to one.
-spots = []
+spots ∈ Array of { path ∈ String, row ∈ Number, col ∈ Number } = []
 spot_at = -1
 navigating = false
 max_spots = 50
@@ -69,12 +134,12 @@ max_spots = 50
 | `{ slot, view, active }`, kept whole — shells still running, edits and
 | undo kept — until the key brings them back. (The explorer needs no
 | keeping: it is drawn from state that stays.)
-hidden_panes = { terminal = [], file = [] }
+hidden_panes ∈ { terminal ∈ Hidden, file ∈ Hidden } = { terminal = [], file = [] }
 | The pane keys run from inside a terminal too, whatever
 | terminal.integrated.commandsToSkipShell says.
 pane_commands = { "view.explorer" = true, "terminal.toggle" = true, "editor.toggle" = true, "terminal.scrollUp" = true, "terminal.scrollDown" = true, "tab.newHere" = true, "window.new" = true }
 | How far back each terminal is scrolled (Shift+PgUp), by its id.
-terminal_scrolls = {}
+terminal_scrolls ∈ Object of Number = {}
 
 | The organelles. They are linked while the program runs, not when it is
 | built — a built program would otherwise carry the full path each one had
@@ -94,16 +159,16 @@ copied = ""
 quick_most = 50
 
 | The user's settings (see settings.gene.code), and where they are kept.
-settings = null
+settings ∈ Object = {}
 settings_dir = ""
 | The side tracks' sizes (see layout.gene.code), from settings.
-sizes = { left = 30, right = 40, top = 10, bottom = 12 }
+sizes ∈ Object of Number = { left = 30, right = 40, top = 10, bottom = 12 }
 | The key table (see keys.gene.code): the defaults and keybindings.json.
-keytable = null
+keytable ∈ Keytable = { keys = {}, prefixes = {}, labels = {} }
 
 procs = null
 
-control = null
+control ∈ Control ∪ Null = null
 control_server = null
 control_json = null
 control_helper = "tools/ide_control.py"
@@ -114,27 +179,28 @@ control_search_path = ""
 | one has the keys (settings: terminal.integrated.commandsToSkipShell).
 shells = null
 terminals_opened = 0
-terminal_sizes = {}
+terminal_sizes ∈ Object of String = {}
 
-| Links the ten organelles from the folder `from`, relative to where the program
+| Links the eleven organelles from the folder `from`, relative to where the program
 | was started: `.` in a release bundle (bin/ide starts it there), and
 | `organelles` in a checkout (tools/organelles.sh puts them there).
-Organelles { from } =>
+Organelles { from ∈ String } =>
+    link from + "/arrays.so" as arrays_at
     link from + "/env.so" as env_at
     link from + "/fs.so" as fs_at
     link from + "/strings.so" as strings_at
     link from + "/syntax.so" as syntax_at
     link from + "/tty.so" as tty_at
     link from + "/json.so" as json_at
-    link from + "/fs.so" as prefs_at
+    link new from + "/fs.so" as prefs_at
     link from + "/pty.so" as pty_at
     link from + "/process.so" as process_at
     link from + "/http_server.so" as control_at
-    return Linked { env = env_at, fs = fs_at, strings = strings_at, syntax = syntax_at, tty = tty_at, json = json_at, prefs = prefs_at, pty = pty_at, process = process_at, control = control_at }
+    return Linked { arrays = arrays_at, env = env_at, fs = fs_at, strings = strings_at, syntax = syntax_at, tty = tty_at, json = json_at, prefs = prefs_at, pty = pty_at, process = process_at, control = control_at }
 
 | Links them, and hands each gene the ones it uses.
-UseOrganelles { from } =>
-    emit Organelles { from = from } to this get linked
+UseOrganelles { from ∈ String } =>
+    send Organelles { from = from } to this get linked
     if linked ∈ Exception, return linked
     vars = linked.env
     files = linked.fs
@@ -145,34 +211,34 @@ UseOrganelles { from } =>
     procs = linked.process
     control_server = linked.control
     control_json = linked.json
-    emit ContextUses { strings = linked.strings } to this
-    emit SettingsUses { json = linked.json } to this
-    emit KeysUses { json = linked.json, strings = linked.strings } to this
-    emit EditorUses { texts = linked.strings } to this
-    emit RenderUses { texts = linked.strings, colours = linked.syntax } to this
-    emit LinkClipboard { from = from } to this
+    send LengthUses { strings = linked.strings, arrays = linked.arrays } to length_gene
+    send SettingsUses { json = linked.json } to settings_gene
+    send KeysUses { json = linked.json, strings = linked.strings } to keys_gene
+    send EditorUses { texts = linked.strings } to editor_gene
+    send RenderUses { texts = linked.strings, colours = linked.syntax } to render_gene
+    send LinkClipboard { from = from } to this
     return linked
 
 | The clipboard's organelle, on its own: an ide without it still starts.
-LinkClipboard { from } =>
+LinkClipboard { from ∈ String } =>
     link from + "/window.so" as window_at
     clipboard = window_at
     return Linked
 
 | `text` onto the clipboard (and kept, for a desktop without one).
-CopyText { text } =>
+CopyText { text ∈ String } =>
     copied = text
     if clipboard = null, return Copied
-    emit Copy { text = text } to clipboard get put
+    send Copy { text = text } to clipboard get put
     if put ∈ Exception, message = "Copied here only — the desktop's clipboard said: " + put.message
     return Copied
 
 | What is on the clipboard.
 PasteText =>
     if clipboard = null, return Text { text = copied }
-    emit Paste {} to clipboard get got
+    send Paste {} to clipboard get got
     if got ∈ Exception, return Text { text = copied }
-    return Text { text = got.text }
+    return Text { text = got.text as String }
 
 | The ide's own clipboard only, the desktop's let go (the tests use it,
 | so the desktop's is never touched).
@@ -180,105 +246,103 @@ UnlinkClipboard =>
     clipboard = null
     return Unlinked
 
-EuglenaHasBeenBorn { cell_name } =>
-    emit UseOrganelles { from = "." } to this get bundled
+EuglenaHasBeenBorn { cell_name ∈ String, … } =>
+    send UseOrganelles { from = "." } to this get bundled
     if bundled ∈ Exception
-        emit UseOrganelles { from = "organelles" } to this get checkout
+        send UseOrganelles { from = "organelles" } to this get checkout
         if checkout ∈ Exception, return Failed { reason = "the organelles could not be linked: " + checkout.message }
-    emit Get { name = "IDE_FOLDER", default = "" } to vars get chosen
-    start_in = chosen.value
+    send Get { name = "IDE_FOLDER", default = "" } to vars get chosen
+    start_in = chosen.value as String
     | Otherwise the folder it was started in — as fs resolves `.`, since
     | `PWD` is only what a shell says.
     if start_in = ""
-        emit Config { base_path = "." } to files get here
-        start_in = here.base_path
+        send Config { base_path = "." } to files get here
+        start_in = here.base_path as String
     | Settings live where VS Code's would on this system: the config folder.
-    emit Get { name = "XDG_CONFIG_HOME", default = "" } to vars get xdg
-    emit Get { name = "HOME", default = "/" } to vars get home
-    config = xdg.value
-    if config = "", config = home.value + "/.config"
-    emit SettingsAt { dir = config + "/codelovesme-ide" } to this
-    emit OpenFolder { path = start_in } to this get opened
+    send Get { name = "XDG_CONFIG_HOME", default = "" } to vars get xdg
+    send Get { name = "HOME", default = "/" } to vars get home
+    config = xdg.value as String
+    if config = "", config = (home.value as String) + "/.config"
+    send SettingsAt { dir = config + "/codelovesme-ide" } to this
+    send OpenFolder { path = start_in } to this get opened
     if opened ∈ Failed, return opened
-    if settings["workbench.sideBar.visible"], emit ShowExplorer { focused = true } to this
-    emit Start { mouse = "Mouse" } to term get started
+    if settings["workbench.sideBar.visible"] = true, send ShowExplorer { focused = true } to this
+    send Start { mouse = "Mouse" } to term get started
     if started ∈ Exception, return Failed { reason = started.message }
-    cols = started.cols
-    rows = started.rows
+    cols = started.cols as Number
+    rows = started.rows as Number
     running = true
-    emit StartControl to this get connected
+    send StartControl to this get connected
     if connected ∈ Failed, message = "IDE control unavailable: " + connected.reason
-    emit CheckCliUpdates to this
-    emit Render to this
+    send Render to this
     return Alive { cell_name = cell_name }
 
-Resize { cols as width, rows as height } =>
+Resize { cols ∈ Number as width, rows ∈ Number as height, … } =>
     cols = width
     rows = height
-    emit Render to this
+    send Render to this
     return Resized
 
-Key { name, text, event } =>
+Key { name ∈ String, text ∈ String, event ∈ String ∪ Null, … } =>
     if not running, return Ignored
     message = ""
-    emit HandleKey { name = name, text = text, event = event } to this get handled
+    send HandleKey { name = name, text = text, event = event } to this get handled
     if handled ∈ Exception, message = "Error: " + handled.message
-    emit SendQueued to this
-    emit Render to this
+    send Render to this
     return handled
 
 | A held shortcut belongs to the terminal that received its press, even if
 | another pane has the focus by the time the key is released.
-KeyReleased { name } =>
-    target = null
+KeyReleased { name ∈ String, … } =>
+    target ∈ Number ∪ Null = null
     if name = "space" or name = "ctrl+space" or name = "left_control" or name = "ctrl+left_control" or name = "right_control" or name = "ctrl+right_control" or name = "escape", target = voice_terminal
     if target = null and focus = "terminal"
-        emit Active { groups = groups, current = current } to this get shown
-        target = shown.buffer.id
-    if target ≠ null, emit Type { id = target, name = name, text = "", event = "release" } to shells
+        send Active { groups = groups, current = current } to tabs_gene get shown
+        if shown.buffer ≠ null, target = shown.buffer.id
+    if target ≠ null, send Type { id = target, name = name, text = "", event = "release" } to shells
     if name = "escape", voice_terminal = null
     return Noted
 
 | The mouse (pushed by tty, which asks the terminal for it at Start).
-Mouse { kind, button, row, col, shift, alt, ctrl, clicks } =>
+Mouse { kind ∈ String, button ∈ String, row ∈ Number, col ∈ Number, shift ∈ Boolean, alt ∈ Boolean, ctrl ∈ Boolean, clicks ∈ Number, … } =>
     if not running, return Ignored
     message = ""
-    emit HandleMouse { kind = kind, button = button, row = row, col = col, shift = shift, alt = alt, ctrl = ctrl, clicks = clicks } to this get handled
+    send HandleMouse { kind = kind, button = button, row = row, col = col, shift = shift, alt = alt, ctrl = ctrl, clicks = clicks } to this get handled
     if handled ∈ Exception, message = "Error: " + handled.message
-    emit Render to this
+    send Render to this
     return handled
 
 | A terminal's screen changed (pushed by the pty organelle): draw again.
-TerminalOutput { id } =>
-    if running, emit Render to this
+TerminalOutput { id ∈ Number, … } =>
+    if running, send Render to this
     return Drawn
 
 | A terminal's shell ended: its tab closes, as in VS Code.
-TerminalExited { id, code } =>
+TerminalExited { id ∈ Number, code ∈ Number, … } =>
     still_hidden = []
     loop kept over hidden_panes.terminal
         if kept.view.id ≠ id, still_hidden += kept
     hidden_panes = hidden_panes + { terminal = still_hidden }
-    emit FindTerminal { id = id } to this get where
+    send FindTerminal { id = id } to this get where
     if where.group ≥ 0
-        emit Stash to this
-        emit CloseAt { groups = groups, current = current, group = where.group, tab = where.tab } to this get closed
+        send Stash to this
+        send CloseAt { groups = groups, current = current, group = where.group, tab = where.tab } to tabs_gene get closed
         groups = closed.groups
         current = closed.current
-        emit Unstash to this
-    if running, emit Render to this
+        send Unstash to this
+    if running, send Render to this
     return Closed
 
 | Where a press in a file began, while the button is held (a drag selects
 | from it), else null.
-drag_from = null
+drag_from ∈ Cell ∪ Null = null
 
 | The group `group` given the focus, showing what it shows.
-FocusGroup { group } =>
+FocusGroup { group ∈ Number } =>
     if group = current, return Focused
-    emit Stash to this
+    send Stash to this
     current = group
-    emit Unstash to this
+    send Unstash to this
     return Focused
 
 | What the mouse does: a menu title opens its menu, an item runs, a click
@@ -286,31 +350,33 @@ FocusGroup { group } =>
 | it, in the explorer opens the row, in a file puts the cursor there (Shift:
 | selects to it; Alt: another cursor; twice: the word; three times: the
 | line) and a drag selects; the wheel scrolls three lines.
-HandleMouse { kind, button, row, col, shift, alt, ctrl, clicks } =>
+HandleMouse { kind ∈ String, button ∈ String, row ∈ Number, col ∈ Number, shift ∈ Boolean, alt ∈ Boolean, ctrl ∈ Boolean, clicks ∈ Number } =>
     if prompt ≠ null, return Ignored
     if kind = "release"
         drag_from = null
         return Handled
     if kind = "press" and (menu ≠ null or row = 0)
-        emit MenuAt { open = menu, row = row, col = col } to this get on_menu
+        send MenuAt { open = menu, row = row, col = col } to menu_gene get on_menu
         menu = null
         if on_menu.index ≥ 0, menu = { index = on_menu.index, item = 0 }
-        if on_menu.command ≠ null, emit Run { command = on_menu.command } to this
+        if on_menu.command ≠ null, send Run { command = on_menu.command } to this
         return Handled
-    emit State to this get state
-    emit HitTest { state = state, row = row, col = col } to this get hit
+    send State to this get state
+    send HitTest { state = state, row = row, col = col } to render_gene get hit
     if hit.group < 0, return Ignored
     if kind = "wheel"
         if button ≠ "up" and button ≠ "down", return Ignored
-        emit FocusGroup { group = hit.group } to this
+        send FocusGroup { group = hit.group } to this
         step_key = "ctrl+down"
         if button = "up", step_key = "ctrl+up"
         if focus = "editor" and file ≠ null
             loop n over [1, 2, 3]
-                emit Edit { buffer = file, name = step_key, text = "", page = editor_page } to this get scrolled
-                file = scrolled.buffer
+                if file ≠ null
+                    send Edit { buffer = file, name = step_key, text = "", page = editor_page } to editor_gene get scrolled
+                    file = scrolled.buffer as File
         if focus = "terminal"
-            emit Active { groups = groups, current = current } to this get shown
+            send Active { groups = groups, current = current } to tabs_gene get shown
+            if shown.buffer = null, return Ignored
             scroll_id = shown.buffer.id
             back = terminal_scrolls["$scroll_id"]
             if back = null, back = 0
@@ -325,15 +391,15 @@ HandleMouse { kind, button, row, col, shift, alt, ctrl, clicks } =>
         file = file + { anchor = drag_from, row = hit.line, col = hit.col, want = hit.col, extra = null }
         return Handled
     if kind ≠ "press", return Ignored
-    emit FocusGroup { group = hit.group } to this
+    send FocusGroup { group = hit.group } to this
     if hit.kind = "tab" and hit.tab ≥ 0
-        emit Stash to this
-        emit Reveal { group = hit.group, tab = hit.tab } to this
+        send Stash to this
+        send Reveal { group = hit.group, tab = hit.tab } to this
         return Handled
     if hit.kind = "tree" and hit.index ≥ 0 and tree[hit.index] ≠ null
         tree_sel = hit.index
         tree_picked = true
-        emit TreeKey { name = "enter" } to this
+        send TreeKey { name = "enter" } to this
         return Handled
     if hit.kind ≠ "editor" or file = null, return Handled
     here = { row = hit.line, col = hit.col }
@@ -353,146 +419,149 @@ HandleMouse { kind, button, row, col, shift, alt, ctrl, clicks } =>
         return Handled
     file = file + { row = here.row, col = here.col, want = here.col, anchor = null, extra = null }
     if clicks = 2
-        emit SelectNext { buffer = file } to this get word
-        file = word.buffer
+        send SelectNext { buffer = file } to editor_gene get word
+        file = word.buffer as File
         drag_from = null
     if clicks = 3
-        emit Length { value = file.lines } to core get { value as count }
+        send Length { value = file.lines } to length_gene get { value as count }
         file = file + { anchor = { row = here.row, col = 0 } }
         if here.row < count - 1, file = file + { row = here.row + 1, col = 0, want = 0 }
         if here.row = count - 1
-            emit Length { value = file.lines[here.row] } to core get { value as size }
+            send Length { value = file.lines[here.row] } to length_gene get { value as size }
             file = file + { col = size, want = size }
         drag_from = null
     return Handled
 
 | Where the terminal `id` is: its group and tab, or -1s.
-FindTerminal { id } =>
+FindTerminal { id ∈ Number } =>
     loop gi, group over groups
         loop ti, tab over group.tabs
             if tab.kind = "terminal" and tab.id = id, return Place { group = gi, tab = ti }
     return Place { group = -1, tab = -1 }
 
-HandleKey { name, text, event } =>
-    emit NoteSpot to this
+HandleKey { name ∈ String, text ∈ String, event ∈ String ∪ Null } =>
+    send NoteSpot to this
     if prompt ≠ null
-        emit PromptKey { name = name, text = text } to this
+        send PromptKey { name = name, text = text } to this
         return Handled
     if menu ≠ null
-        emit MenuKey { open = menu, name = name } to this get chosen
+        send MenuKey { open = menu, name = name } to menu_gene get chosen
         menu = chosen.open
-        if chosen.command ≠ null, emit Run { command = chosen.command } to this
+        if chosen.command ≠ null, send Run { command = chosen.command } to this
         return Handled
     | A terminal gets every key but the few commands that skip the shell,
     | so Ctrl+C, Ctrl+E, Ctrl+W… are the shell's, as in VS Code.
     if focus = "terminal"
-        emit Keymap { name = name, pending = "", table = keytable } to this get for_shell
-        skip = settings["terminal.integrated.commandsToSkipShell"]
+        send Keymap { name = name, pending = "", table = keytable } to keys_gene get for_shell
+        skip = settings["terminal.integrated.commandsToSkipShell"] as Array of String
         runs = false
-        if for_shell.command ≠ null and pane_commands[for_shell.command] = true, runs = true
-        if for_shell.command ≠ null
+        command = for_shell.command
+        if command ∈ String
+            if pane_commands[command] = true, runs = true
             loop allowed over skip
-                if allowed = for_shell.command, runs = true
+                if allowed = command, runs = true
         | Ctrl+Space is push-to-talk inside a terminal; pane keys remain
         | Ctrl+J and Ctrl+backtick.
         if name = "ctrl+space" or name = "ctrl+shift+space", runs = false
-        if runs
-            emit Run { command = for_shell.command } to this
+        if runs and command ∈ String
+            send Run { command = command } to this
             return Handled
-        emit Active { groups = groups, current = current } to this get shown
+        send Active { groups = groups, current = current } to tabs_gene get shown
         | A key typed brings the terminal back to its live screen.
+        if shown.buffer = null, return Handled
         live_id = shown.buffer.id
         terminal_scrolls = terminal_scrolls + { "$live_id" = 0 }
         if name = "ctrl+space" or name = "ctrl+shift+space", voice_terminal = shown.buffer.id
-        emit Type { id = shown.buffer.id, name = name, text = text, event = event } to shells
+        send Type { id = shown.buffer.id, name = name, text = text, event = event } to shells
         return Typed
-    emit Keymap { name = name, pending = chord, table = keytable } to this get bound
+    send Keymap { name = name, pending = chord, table = keytable } to keys_gene get bound
     chord = bound.pending
     if chord ≠ ""
-        emit KeyLabel { key = chord } to this get pressed
+        send KeyLabel { key = chord } to keys_gene get pressed
         message = "(" + pressed.text + ") was pressed. Waiting for the second key of the chord…"
         return Handled
-    if bound.command ≠ null
-        emit Run { command = bound.command } to this
+    command = bound.command
+    if command ∈ String
+        send Run { command = command } to this
         return Handled
     if bound.chord ≠ ""
         message = "The key combination (" + bound.chord + ") is not a command."
         return Handled
     if focus = "tree"
-        emit TreeKey { name = name } to this
+        send TreeKey { name = name } to this
         return Handled
     if focus = "editor" and file ≠ null
-        emit EditorKey { name = name, text = text } to this
+        send EditorKey { name = name, text = text } to this
     return Handled
 
 slot_names = ["tl", "t", "tr", "l", "c", "r", "bl", "b", "br"]
 slot_known = { tl = true, t = true, tr = true, l = true, c = true, r = true, bl = true, b = true, br = true }
 
 | A command, from a key or a menu item.
-Run { command } =>
-    if command = "file.save", emit SaveFile to this
-    if command = "file.close", emit RequestClose to this
-    if command = "app.quit", emit RequestQuit to this
+Run { command ∈ String } =>
+    if command = "file.save", send SaveFile to this
+    if command = "file.close", send RequestClose to this
+    if command = "app.quit", send RequestQuit to this
     if command = "tab.next" or command = "tab.previous"
         step = 1
         if command = "tab.previous", step = -1
-        emit Stash to this
-        emit StepTab { groups = groups, current = current, step = step } to this get stepped
+        send Stash to this
+        send StepTab { groups = groups, current = current, step = step } to tabs_gene get stepped
         groups = stepped.groups
-        emit Unstash to this
+        send Unstash to this
     if command = "editor.split" and file ≠ null
-        emit Stash to this
-        emit SplitGroups { groups = groups, current = current, buffer = file } to this get split_up
+        send Stash to this
+        send SplitGroups { groups = groups, current = current, buffer = file } to tabs_gene get split_up
         groups = split_up.groups
         current = split_up.current
-        emit Unstash to this
+        send Unstash to this
     if command = "view.moveTab"
         prompt = { kind = "move", label = "Move the tab to (l r t b c tl tr bl br): ", text = "" }
     if command[0, 13) = "view.moveTab."
-        emit MoveCurrent { into = command[13, length) } to this
+        send MoveCurrent { into = command[13, length) } to this
     if command[0, 10) = "view.edge."
-        emit ResizeEdge { direction = command[10, length) } to this
-    if command = "file.new", emit NewFile to this
-    if command = "file.quickOpen", emit QuickOpen to this
-    if command = "edit.find", emit FindStart to this
+        send ResizeEdge { direction = command[10, length) } to this
+    if command = "file.new", send NewFile to this
+    if command = "file.quickOpen", send QuickOpen to this
+    if command = "edit.find", send FindStart to this
     if command = "edit.replace" or command = "edit.goToLine"
         if file = null, message = "That works in a file — open one first"
         if file ≠ null and command = "edit.goToLine", prompt = { kind = "goto", label = "Go to line (12, or 12:5): ", text = "" }
         if file ≠ null and command = "edit.replace"
-            emit SelectedText { buffer = file } to this get picked
-            emit IndexIn { text = picked.text, part = "\n", from = 0 } to this get several
+            send SelectedText { buffer = file } to editor_gene get picked
+            send IndexIn { text = picked.text, part = "\n", from = 0 } to editor_gene get several
             first = ""
             if several.value < 0, first = picked.text
             prompt = { kind = "replace_find", label = "Replace — find: ", text = first }
     if command = "view.wordWrap"
         wrap = "on"
         if settings["editor.wordWrap"] = "on", wrap = "off"
-        emit StoreSetting { key = "editor.wordWrap", value = wrap } to this
+        send StoreSetting { key = "editor.wordWrap", value = wrap } to this
     if command = "file.openFolder"
         prompt = { kind = "open_folder", label = "Open folder: ", text = folder + "/" }
-    if command = "view.explorer", emit TogglePane { kind = "explorer" } to this
-    if command = "view.explorerLeft", emit PlaceExplorer { slot = "l" } to this
-    if command = "view.explorerRight", emit PlaceExplorer { slot = "r" } to this
-    if command = "settings.open", emit OpenPrefsFile { name = "settings.json" } to this
-    if command = "keybindings.open", emit OpenPrefsFile { name = "keybindings.json" } to this
-    if command = "focus.explorer", emit ShowExplorer { focused = true } to this
-    if command = "focus.editor", emit FocusSlot { slot = "c" } to this
-    if command = "focus.group2", emit FocusSlot { slot = "r" } to this
-    if command = "focus.next", emit FocusNext to this
-    if command = "terminal.toggle", emit TogglePane { kind = "terminal" } to this
-    if command = "editor.toggle", emit TogglePane { kind = "file" } to this
-    if command = "terminal.new", emit NewTerminal { slot = "" } to this
-    if command = "tab.newHere", emit NewHere to this
-    if command = "window.new", emit NewWindow to this
+    if command = "view.explorer", send TogglePane { kind = "explorer" } to this
+    if command = "view.explorerLeft", send PlaceExplorer { slot = "l" } to this
+    if command = "view.explorerRight", send PlaceExplorer { slot = "r" } to this
+    if command = "settings.open", send OpenPrefsFile { name = "settings.json" } to this
+    if command = "keybindings.open", send OpenPrefsFile { name = "keybindings.json" } to this
+    if command = "focus.explorer", send ShowExplorer { focused = true } to this
+    if command = "focus.editor", send FocusSlot { slot = "c" } to this
+    if command = "focus.group2", send FocusSlot { slot = "r" } to this
+    if command = "focus.next", send FocusNext to this
+    if command = "terminal.toggle", send TogglePane { kind = "terminal" } to this
+    if command = "editor.toggle", send TogglePane { kind = "file" } to this
+    if command = "terminal.new", send NewTerminal { slot = "" } to this
+    if command = "tab.newHere", send NewHere to this
+    if command = "window.new", send NewWindow to this
     if command = "menu.file", menu = { index = 0, item = 0 }
     if command = "menu.view", menu = { index = 1, item = 0 }
     if command = "menu.settings", menu = { index = 2, item = 0 }
     if command = "menu.help", menu = { index = 3, item = 0 }
-    if command = "edit.outdent" and focus = "editor" and file ≠ null, emit EditorKey { name = "shift+tab", text = "" } to this
-    if command = "edit.undo" and focus = "editor", emit Undo to this
-    if command = "edit.redo" and focus = "editor", emit Redo to this
+    if command = "edit.outdent" and focus = "editor" and file ≠ null, send EditorKey { name = "shift+tab", text = "" } to this
+    if command = "edit.undo" and focus = "editor", send Undo to this
+    if command = "edit.redo" and focus = "editor", send Redo to this
     if command = "terminal.scrollUp" or command = "terminal.scrollDown"
-        emit Active { groups = groups, current = current } to this get scrolling
+        send Active { groups = groups, current = current } to tabs_gene get scrolling
         if scrolling.buffer ≠ null and scrolling.buffer.kind = "terminal"
             scroll_id = scrolling.buffer.id
             back = terminal_scrolls["$scroll_id"]
@@ -503,108 +572,108 @@ Run { command } =>
             if command = "terminal.scrollDown", back = back - page
             if back < 0, back = 0
             terminal_scrolls = terminal_scrolls + { "$scroll_id" = back }
-    if command = "nav.back", emit GoSpot { step = -1 } to this
-    if command = "nav.forward", emit GoSpot { step = 1 } to this
-    if command = "help.keys", emit ShowShortcuts to this
+    if command = "nav.back", send GoSpot { step = -1 } to this
+    if command = "nav.forward", send GoSpot { step = 1 } to this
+    if command = "help.keys", send ShowShortcuts to this
     if command = "help.about", message = "codelovesme ide — a terminal IDE for code, built on euglena"
     return Ran
 
 | The focused tab moved to the group in `into`. The explorer remembers a
 | side it is moved to.
-MoveCurrent { into } =>
+MoveCurrent { into ∈ String } =>
     if slot_known[into] ≠ true
         message = "Error: no place called \"" + into + "\" — l r t b c tl tr bl br"
         return Failed
-    emit Active { groups = groups, current = current } to this get moving
-    emit Stash to this
-    emit MoveTab { groups = groups, current = current, into = into } to this get moved
+    send Active { groups = groups, current = current } to tabs_gene get moving
+    send Stash to this
+    send MoveTab { groups = groups, current = current, into = into } to tabs_gene get moved
     groups = moved.groups
     current = moved.current
-    emit Unstash to this
+    send Unstash to this
     if moving.buffer ≠ null and moving.buffer.kind = "explorer"
         explorer_slot = into
-        if into = "l", emit StoreSetting { key = "workbench.sideBar.location", value = "left" } to this
-        if into = "r", emit StoreSetting { key = "workbench.sideBar.location", value = "right" } to this
-    if moving.buffer ≠ null and moving.buffer.kind = "terminal" and into ≠ settings["terminal.location"], emit StoreSetting { key = "terminal.location", value = into } to this
+        if into = "l", send StoreSetting { key = "workbench.sideBar.location", value = "left" } to this
+        if into = "r", send StoreSetting { key = "workbench.sideBar.location", value = "right" } to this
+    if moving.buffer ≠ null and moving.buffer.kind = "terminal" and into ≠ settings["terminal.location"], send StoreSetting { key = "terminal.location", value = into } to this
     return Moved
 
 | The explorer shown — its tab again if it is open, else a new one in the
 | slot it was last in — and, when `focused`, given the keys.
-ShowExplorer { focused } =>
-    emit FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to this get where
+ShowExplorer { focused ∈ Boolean } =>
+    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to tabs_gene get where
     if where.group ≥ 0
-        if focused, emit Reveal { group = where.group, tab = where.tab } to this
+        if focused, send Reveal { group = where.group, tab = where.tab } to this
         return Shown
     keep = current
-    emit Show { buffer = explorer_view, slot = explorer_slot } to this
-    if not focused, emit FocusGroupAt { index = keep } to this
-    if settings["workbench.sideBar.visible"] ≠ true, emit StoreSetting { key = "workbench.sideBar.visible", value = true } to this
+    send Show { buffer = explorer_view, slot = explorer_slot } to this
+    if not focused, send FocusGroupAt { index = keep } to this
+    if settings["workbench.sideBar.visible"] ≠ true, send StoreSetting { key = "workbench.sideBar.visible", value = true } to this
     return Shown
 
 HideExplorer =>
-    emit FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to this get where
+    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to tabs_gene get where
     if where.group < 0, return Nothing
-    emit Stash to this
-    emit CloseAt { groups = groups, current = current, group = where.group, tab = where.tab } to this get closed
+    send Stash to this
+    send CloseAt { groups = groups, current = current, group = where.group, tab = where.tab } to tabs_gene get closed
     groups = closed.groups
     current = closed.current
-    emit Unstash to this
-    emit StoreSetting { key = "workbench.sideBar.visible", value = false } to this
+    send Unstash to this
+    send StoreSetting { key = "workbench.sideBar.visible", value = false } to this
     return Hidden
 
 | View > Explorer on the Left / Right: moved there, and remembered.
-PlaceExplorer { slot } =>
+PlaceExplorer { slot ∈ String } =>
     explorer_slot = slot
     location = "left"
     if slot = "r", location = "right"
-    emit StoreSetting { key = "workbench.sideBar.location", value = location } to this
-    emit FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to this get where
+    send StoreSetting { key = "workbench.sideBar.location", value = location } to this
+    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to tabs_gene get where
     if where.group < 0, return Placed
-    emit Reveal { group = where.group, tab = where.tab } to this
-    emit MoveCurrent { into = slot } to this
+    send Reveal { group = where.group, tab = where.tab } to this
+    send MoveCurrent { into = slot } to this
     return Placed
 
 | The tab at (`group`, `tab`) shown and focused.
-Reveal { group, tab } =>
-    emit Stash to this
+Reveal { group ∈ Number, tab ∈ Number } =>
+    send Stash to this
     held = groups[group] + { active = tab }
-    groups = groups[0, group) + [held] + groups (group, length)
+    groups = groups[0, group) + [held] + groups(group, length)
     current = group
-    emit Unstash to this
+    send Unstash to this
     return Revealed
 
-FocusGroupAt { index } =>
-    emit Length { value = groups } to core get { value as open_groups }
+FocusGroupAt { index ∈ Number } =>
+    send Length { value = groups } to length_gene get { value as open_groups }
     if index < 0 or index ≥ open_groups, return Nothing
-    emit Stash to this
+    send Stash to this
     current = index
-    emit Unstash to this
+    send Unstash to this
     return Focused
 
 | The group in `slot` focused, if there is one.
-FocusSlot { slot } =>
-    emit GroupAt { groups = groups, slot = slot } to this get at
+FocusSlot { slot ∈ String } =>
+    send GroupAt { groups = groups, slot = slot } to tabs_gene get at
     if at.index < 0, return Nothing
-    emit FocusGroupAt { index = at.index } to this
+    send FocusGroupAt { index = at.index } to this
     return Focused
 
 | F6: every group in slot order — top row, middle row, bottom — round again.
 FocusNext =>
     order = []
     loop slot over slot_names
-        emit GroupAt { groups = groups, slot = slot } to this get at
+        send GroupAt { groups = groups, slot = slot } to tabs_gene get at
         if at.index ≥ 0, order += at.index
-    emit Length { value = order } to core get { value as count }
+    send Length { value = order } to length_gene get { value as count }
     if count = 0, return Nothing
     next = order[0]
     loop i, index over order
         if index = current and i + 1 < count, next = order[i + 1]
-    emit FocusGroupAt { index = next } to this
+    send FocusGroupAt { index = next } to this
     return Focused
 
 | Ctrl+K and an arrow: the edge of the focused group's side track moved
 | that way — a group on the left grows with →, one at the bottom with ↑.
-ResizeEdge { direction } =>
+ResizeEdge { direction ∈ String } =>
     group = groups[current]
     if group = null, return Nothing
     slot = group.slot
@@ -628,65 +697,67 @@ ResizeEdge { direction } =>
         return Nothing
     size = sizes[key] + change
     if size < 3, size = 3
-    emit StoreSetting { key = "workbench.layout." + key, value = size } to this
+    send StoreSetting { key = "workbench.layout." + key, value = size } to this
     return Resized
 
 | Ctrl+`: a terminal — the first one if there is none (terminal.location); the
 | keys back to the files if a terminal has them; else to the terminal.
 ToggleTerminal =>
-    emit Terminals { groups = groups } to this get open_terminals
-    emit Length { value = open_terminals.ids } to core get { value as count }
+    send Terminals { groups = groups } to tabs_gene get open_terminals
+    send Length { value = open_terminals.ids } to length_gene get { value as count }
     if count = 0
-        emit NewTerminal { slot = "" } to this
+        send NewTerminal { slot = "" } to this
         return Toggled
     if focus = "terminal"
-        emit FocusSlot { slot = "c" } to this get back
-        if back ∉ Focused, emit FocusNext to this
+        send FocusSlot { slot = "c" } to this get back
+        if back ∉ Focused, send FocusNext to this
         return Toggled
-    emit FindTerminal { id = open_terminals.ids[0] } to this get where
-    emit Reveal { group = where.group, tab = where.tab } to this
+    send FindTerminal { id = open_terminals.ids[0] } to this get where
+    send Reveal { group = where.group, tab = where.tab } to this
     return Toggled
 
 | A new terminal: the shell in the open folder, as a tab in `slot` — or,
 | with `slot` empty, beside the terminal that has the keys, else where
 | terminal.location says (the right, by default: the code keeps its full
 | height).
-NewTerminal { slot } =>
-    emit RestorePane { kind = "terminal" } to this
+NewTerminal { slot ∈ String } =>
+    send RestorePane { kind = "terminal" } to this
     target = slot
     if target = ""
-        target = settings["terminal.location"]
+        target = settings["terminal.location"] as String
         if focus = "terminal", target = groups[current].slot
     origin = "terminal-" + (terminals_opened + 1)
     open_request = Open { cols = 80, rows = 12, cwd = folder }
     if control ≠ null
         open_request = open_request + { env = {
-                TERM_PROGRAM = "codelovesme-ide"
-                CODELOVESME_IDE_SESSION = control.session
-                CODELOVESME_IDE_SESSION_FILE = control.descriptor
-                CODELOVESME_IDE_TERMINAL = origin
-                CODELOVESME_IDE_HELPER = control.helper
-                PATH = control_search_path
-            } }
-    shell = settings["terminal.integrated.shell"]
+            TERM_PROGRAM = "codelovesme-ide"
+            CODELOVESME_IDE_SESSION = control.session
+            CODELOVESME_IDE_SESSION_FILE = control.descriptor
+            CODELOVESME_IDE_TERMINAL = origin
+            CODELOVESME_IDE_HELPER = control.helper
+            PATH = control_search_path
+        } }
+    shell = settings["terminal.integrated.shell"] as String
     if control ≠ null
         if shell = ""
-            emit Get { name = "SHELL", default = "/bin/sh" } to vars get chosen_shell
-            shell = chosen_shell.value
-        emit Split { value = shell, separator = "/" } to texts get shell_parts
-        if shell_parts.value[length - 1] = "bash", open_request = open_request + { args = ["--rcfile", control.bashrc, "-i"] }
+            send Get { name = "SHELL", default = "/bin/sh" } to vars get chosen_shell
+            shell = chosen_shell.value as String
+        send Split { value = shell, separator = "/" } to texts get shell_parts
+        shell_path = shell_parts.value as Array of String
+        if shell_path[length - 1] = "bash", open_request = open_request + { args = ["--rcfile", control.bashrc, "-i"] }
     if shell ≠ "", open_request = open_request + { command = shell }
-    emit open_request to shells get opened
+    send open_request to shells get opened
     if opened ∈ Exception
         message = "Error: a terminal could not be opened: " + opened.message
         return Failed
     terminals_opened += 1
-    view = { kind = "terminal", path = "Terminal " + terminals_opened, store = "terminal", id = opened.id, control_id = origin }
-    emit Show { buffer = view, slot = target } to this
+    view = { kind = "terminal", path = "Terminal " + terminals_opened, store = "terminal", id = opened.id as Number, control_id = origin }
+    send Show { buffer = view, slot = target } to this
     return Opened
 
 | A key while the status bar is asking something.
-PromptKey { name, text } =>
+PromptKey { name ∈ String, text ∈ String } =>
+    if prompt = null, return Nothing
     asked = prompt
     if name = "escape"
         prompt = null
@@ -695,9 +766,9 @@ PromptKey { name, text } =>
         if name = "enter"
             prompt = null
             chosen = asked.matches[asked.sel]
-            if chosen ≠ null, emit OpenFile { path = chosen } to this
+            if chosen ≠ null, send OpenFile { path = chosen } to this
             return Answered
-        emit Length { value = asked.matches } to core get { value as listed }
+        send Length { value = asked.matches } to length_gene get { value as listed }
         sel = asked.sel
         if name = "down" and sel < listed - 1, sel += 1
         if name = "up" and sel > 0, sel = sel - 1
@@ -707,28 +778,28 @@ PromptKey { name, text } =>
         if typed = asked.text
             prompt = asked + { sel = sel }
             return Typed
-        emit QuickMatches { files = asked.files, query = typed, most = quick_most } to this get matched
+        send QuickMatches { files = asked.files, query = typed, most = quick_most } to this get matched
         prompt = asked + { text = typed, matches = matched.paths, sel = 0 }
         return Typed
     if asked.kind = "find"
         if name = "enter" or name = "shift+enter"
             step = 1
             if name = "shift+enter", step = -1
-            emit FindGo { query = asked.text, step = step } to this
+            send FindGo { query = asked.text, step = step } to this
             return Typed
         typed = asked.text
         if name = "backspace", typed = typed[0, length - 1)
         if text ≠ "", typed = typed + text
         if typed ≠ asked.text
             prompt = asked + { text = typed }
-            emit FindGo { query = typed, step = 0 } to this
+            send FindGo { query = typed, step = 0 } to this
         return Typed
     if asked.kind = "goto" or asked.kind = "replace_find" or asked.kind = "replace_with"
         if name = "enter"
             prompt = null
-            if asked.kind = "goto", emit GoToLine { text = asked.text } to this
+            if asked.kind = "goto", send GoToLine { text = asked.text } to this
             if asked.kind = "replace_find" and asked.text ≠ "", prompt = { kind = "replace_with", label = "Replace “" + asked.text + "” with: ", find = asked.text, text = "" }
-            if asked.kind = "replace_with", emit ReplaceAll { find = asked.find, put = asked.text } to this
+            if asked.kind = "replace_with", send ReplaceAll { find = asked.find, put = asked.text } to this
             return Answered
         if name = "backspace"
             prompt = asked + { text = asked.text[0, length - 1) }
@@ -738,9 +809,9 @@ PromptKey { name, text } =>
     if asked.kind = "open_folder" or asked.kind = "move" or asked.kind = "new_file"
         if name = "enter"
             prompt = null
-            if asked.kind = "open_folder", emit OpenFolder { path = asked.text } to this
-            if asked.kind = "new_file", emit CreateNewFile { dir = asked.dir, name = asked.text } to this
-            if asked.kind = "move", emit MoveCurrent { into = asked.text } to this
+            if asked.kind = "open_folder", send OpenFolder { path = asked.text } to this
+            if asked.kind = "new_file", send CreateNewFile { dir = asked.dir, name = asked.text } to this
+            if asked.kind = "move", send MoveCurrent { into = asked.text } to this
             return Answered
         if name = "backspace"
             prompt = asked + { text = asked.text[0, length - 1) }
@@ -751,61 +822,61 @@ PromptKey { name, text } =>
     if name ≠ "y" and name ≠ "n", return Typed
     prompt = null
     if name = "y" and asked.kind = "close"
-        emit SaveFile to this get saved
+        send SaveFile to this get saved
         if saved ∉ Saved, return Cancelled
     if name = "y" and asked.kind = "quit"
-        emit SaveAll to this get all_saved
+        send SaveAll to this get all_saved
         if all_saved ∉ Saved, return Cancelled
-    if asked.kind = "close", emit CloseFile to this
-    if asked.kind = "quit", emit Quit to this
+    if asked.kind = "close", send CloseFile to this
+    if asked.kind = "quit", send Quit to this
     return Answered
 
 | `path` absolute, or relative to the folder open now, or under `~`.
-OpenFolder { path } =>
+OpenFolder { path ∈ String } =>
     target = path
-    emit Get { name = "HOME", default = "/" } to vars get home
-    if target = "~" or target[0, 2) = "~/", target = home.value + target[1, length)
+    send Get { name = "HOME", default = "/" } to vars get home
+    if target = "~" or target[0, 2) = "~/", target = (home.value as String) + target[1, length)
     if target[0] ≠ "/", target = folder + "/" + target
     | fs only sees inside its base, so the check is made from the root —
     | Config would create a folder that is not there.
-    emit Config { base_path = "/" } to files
-    emit Exists { path = target } to files get there
-    if not there.is_dir
-        if folder ≠ "", emit Config { base_path = folder } to files
+    send Config { base_path = "/" } to files
+    send Exists { path = target } to files get there
+    if there.is_dir ≠ true
+        if folder ≠ "", send Config { base_path = folder } to files
         message = "Error: not a folder: " + path
         return Failed { reason = message }
-    emit Config { base_path = target } to files get configured
+    send Config { base_path = target } to files get configured
     if configured ∈ Exception
         message = "Error: " + configured.message
         return Failed { reason = message }
-    emit ListDir { path = "." } to files get listing
+    send ListDir { path = "." } to files get listing
     if listing ∈ Exception
         message = "Error: " + listing.message
         return Failed { reason = message }
-    emit Children { entries = listing.entries, parent = "", depth = 0 } to this get kids
-    folder = configured.base_path
+    send Children { entries = listing.entries as Entries, parent = "", depth = 0 } to tree_gene get kids
+    folder = configured.base_path as String
     tree = kids.nodes
     tree_sel = 0
     tree_top = 0
     tree_picked = false
     | The files go; the explorer and the terminals stay where they are.
-    emit Stash to this
+    send Stash to this
     kept = []
     loop group over groups
         tabs = []
         loop tab over group.tabs
             if tab.kind ≠ "file", tabs += tab
-        emit Length { value = tabs } to core get { value as left }
+        send Length { value = tabs } to length_gene get { value as left }
         if left > 0, kept += group + { tabs = tabs, active = 0 }
     groups = kept
     current = 0
-    emit Unstash to this
-    emit FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to this get explorer_at
-    if explorer_at.group ≥ 0, emit Reveal { group = explorer_at.group, tab = explorer_at.tab } to this
+    send Unstash to this
+    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to tabs_gene get explorer_at
+    if explorer_at.group ≥ 0, send Reveal { group = explorer_at.group, tab = explorer_at.tab } to this
     return Opened { folder = folder }
 
-TreeKey { name } =>
-    emit Length { value = tree } to core get { value as count }
+TreeKey { name ∈ String } =>
+    send Length { value = tree } to length_gene get { value as count }
     if count = 0, return Handled
     tree_picked = true
     if name = "down" and tree_sel < count - 1, tree_sel += 1
@@ -821,85 +892,85 @@ TreeKey { name } =>
     node = tree[tree_sel]
     wants_open = name = "enter" or name = "right" or name = "space"
     if node.is_dir and wants_open and not node.open
-        emit ListDir { path = node.path } to files get listing
+        send ListDir { path = node.path } to files get listing
         if listing ∈ Exception
             message = "Error: " + listing.message
             return Handled
-        emit Children { entries = listing.entries, parent = node.path, depth = node.depth + 1 } to this get kids
-        emit Expand { nodes = tree, index = tree_sel, children = kids.nodes } to this get grown
+        send Children { entries = listing.entries as Entries, parent = node.path, depth = node.depth + 1 } to tree_gene get kids
+        send Expand { nodes = tree, index = tree_sel, children = kids.nodes } to tree_gene get grown
         tree = grown.nodes
         return Handled
     if node.is_dir and node.open and (name = "enter" or name = "left")
-        emit Collapse { nodes = tree, index = tree_sel } to this get shrunk
+        send Collapse { nodes = tree, index = tree_sel } to tree_gene get shrunk
         tree = shrunk.nodes
         return Handled
     if name = "left"
-        emit Parent { nodes = tree, index = tree_sel } to this get up
+        send Parent { nodes = tree, index = tree_sel } to tree_gene get up
         tree_sel = up.index
         return Handled
     if not node.is_dir and (name = "enter" or name = "space")
         keep = current
-        emit OpenFile { path = node.path } to this get opened
+        send OpenFile { path = node.path } to this get opened
         | Space shows the file and leaves the keys in the explorer.
-        if opened ∈ Opened and name = "space", emit FocusGroupAt { index = keep } to this
+        if opened ∈ Opened and name = "space", send FocusGroupAt { index = keep } to this
     return Handled
 
 | Where a file opens: the focused group when it shows a file, else the
 | center.
 EditorSlot =>
-    emit Active { groups = groups, current = current } to this get shown
+    send Active { groups = groups, current = current } to tabs_gene get shown
     if shown.buffer ≠ null and shown.buffer.kind = "file", return Slot { slot = groups[current].slot }
     return Slot { slot = "c" }
 
 | A file from the open folder, in its own tab — or its tab again, wherever
 | it is, as it was left.
-OpenFile { path } =>
-    emit RestorePane { kind = "file" } to this
-    emit Stash to this
-    emit FindView { groups = groups, path = path, store = "workspace" } to this get found
+OpenFile { path ∈ String } =>
+    send RestorePane { kind = "file" } to this
+    send Stash to this
+    send FindView { groups = groups, path = path, store = "workspace" } to tabs_gene get found
     if found.group ≥ 0
-        emit Reveal { group = found.group, tab = found.tab } to this
+        send Reveal { group = found.group, tab = found.tab } to this
         return Opened
-    emit ReadFile { path = path } to files get read
+    send ReadFile { path = path } to files get read
     if read ∈ Exception
         message = "Error: " + read.message
         return Failed
-    emit Split { value = read.content, separator = "\n" } to texts get split
-    emit EditorSlot to this get into
-    emit Show { buffer = { kind = "file", path = path, store = "workspace", lines = split.value, disk_base = read.content, row = 0, col = 0, want = 0, top = 0, left = 0, dirty = false, readonly = false }, slot = into.slot } to this
+    send Split { value = read.content, separator = "\n" } to texts get split
+    send EditorSlot to this get into
+    send Show { buffer = { kind = "file", path = path, store = "workspace", lines = split.value as Array of String, disk_base = read.content, row = 0, col = 0, want = 0, top = 0, left = 0, dirty = false, readonly = false }, slot = into.slot } to this
     return Opened
 
 | Ctrl+P: the project's files, listed once when asked; what is typed then
 | narrows them (QuickMatches).
 QuickOpen =>
-    emit ProjectFiles to this get listed
-    emit Split { value = listed.text, separator = "\n" } to texts get lines
+    send ProjectFiles to this get listed
+    send Split { value = listed.text, separator = "\n" } to texts get lines
     paths = []
-    loop one over lines.value
+    loop one over lines.value as Array of String
         path = one
         if path[0, 2) = "./", path = path[2, length)
         if path ≠ "", paths += path
-    emit QuickMatches { files = paths, query = "", most = quick_most } to this get matched
+    send QuickMatches { files = paths, query = "", most = quick_most } to this get matched
     prompt = { kind = "quick_open", label = "Go to file: ", text = "", files = paths, matches = matched.paths, sel = 0 }
     return Asked
 
 | The files that match `query`, at most `most`, case left aside: those
 | whose own name (after the last /) has it first, then those whose path
 | has it, then those whose path has its letters in order.
-QuickMatches { files as paths, query, most } =>
-    emit Lower { value = query } to texts get lowered
-    want = lowered.value
-    emit Length { value = want } to core get { value as want_size }
+QuickMatches { files ∈ Array of String as paths, query ∈ String, most ∈ Number } =>
+    send Lower { value = query } to texts get lowered
+    want = lowered.value as String
+    send Length { value = want } to length_gene get { value as want_size }
     named = []
     inside = []
     spread = []
     loop path over paths
-        emit Lower { value = path } to texts get low
-        here = low.value
-        emit IndexIn { text = here, part = want, from = 0 } to this get has
+        send Lower { value = path } to texts get low
+        here = low.value as String
+        send IndexIn { text = here, part = want, from = 0 } to editor_gene get has
         if has.value ≥ 0
-            emit BaseName { path = here } to this get own
-            emit IndexIn { text = own.name, part = want, from = 0 } to this get named_has
+            send BaseName { path = here } to render_gene get own
+            send IndexIn { text = own.name, part = want, from = 0 } to editor_gene get named_has
             if named_has.value ≥ 0, named += path
             if named_has.value < 0, inside += path
         if has.value < 0
@@ -908,7 +979,7 @@ QuickMatches { files as paths, query, most } =>
             i = 0
             loop
                 if i ≥ want_size, break
-                emit IndexIn { text = here, part = want[i, i + 1), from = at } to this get spot
+                send IndexIn { text = here, part = want[i, i + 1), from = at } to editor_gene get spot
                 if spot.value < 0
                     fits = false
                     break
@@ -917,7 +988,7 @@ QuickMatches { files as paths, query, most } =>
             if fits, spread += path
     out = []
     loop path over named + inside + spread
-        emit Length { value = out } to core get { value as taken }
+        send Length { value = out } to length_gene get { value as taken }
         if taken ≥ most, break
         out += path
     return Matches { paths = out }
@@ -928,41 +999,42 @@ FindStart =>
     if file = null
         message = "Find works in a file — open one first"
         return Nothing
-    emit SelectedText { buffer = file } to this get picked
-    emit IndexIn { text = picked.text, part = "\n", from = 0 } to this get several
+    send SelectedText { buffer = file } to editor_gene get picked
+    send IndexIn { text = picked.text, part = "\n", from = 0 } to editor_gene get several
     first = ""
     if several.value < 0, first = picked.text
     prompt = { kind = "find", label = "Find: ", text = first }
-    if first ≠ "", emit FindGo { query = first, step = 0 } to this
+    if first ≠ "", send FindGo { query = first, step = 0 } to this
     return Asked
 
 | `query` looked for in the file, case left aside, from where the
 | selection starts: `step` 0 the first match there or after (as it is
 | typed), 1 the next one, -1 the one before — round past either end. The
 | match is selected, the cursor at its end; the box says which of how many.
-FindGo { query, step } =>
+FindGo { query ∈ String, step ∈ Number } =>
     if file = null or prompt = null, return Nothing
-    emit Selection { buffer = file } to this get picked
+    send Selection { buffer = file } to editor_gene get picked
     from = picked.start
     if query = ""
         file = file + { anchor = null }
         prompt = prompt + { label = "Find: " }
         return Found
-    emit Lower { value = query } to texts get lowered
-    want = lowered.value
-    emit Length { value = want } to core get { value as size }
+    send Lower { value = query } to texts get lowered
+    want = lowered.value as String
+    send Length { value = want } to length_gene get { value as size }
     found = []
     loop r, line over file.lines
-        emit Lower { value = line } to texts get low
+        send Lower { value = line } to texts get low
+        low_line = low.value as String
         at = 0
         loop
-            emit IndexIn { text = low.value, part = want, from = at } to this get spot
+            send IndexIn { text = low_line, part = want, from = at } to editor_gene get spot
             if spot.value < 0, break
             found += { row = r, col = spot.value }
             at = spot.value + size
-        emit Length { value = found } to core get { value as so_far }
+        send Length { value = found } to length_gene get { value as so_far }
         if so_far ≥ 1000, break
-    emit Length { value = found } to core get { value as count }
+    send Length { value = found } to length_gene get { value as count }
     if count = 0
         file = file + { anchor = null, row = from.row, col = from.col, want = from.col }
         prompt = prompt + { label = "Find (no results): " }
@@ -983,16 +1055,17 @@ FindGo { query, step } =>
     return Found
 
 | The whole number `text` is, or -1 when it is not one.
-WholeNumber { text } =>
+WholeNumber { text ∈ String } =>
     digits = { "0" = 0, "1" = 1, "2" = 2, "3" = 3, "4" = 4, "5" = 5, "6" = 6, "7" = 7, "8" = 8, "9" = 9 }
-    emit Trim { value = text } to texts get trimmed
-    emit Length { value = trimmed.value } to core get { value as size }
+    send Trim { value = text } to texts get trimmed
+    written = trimmed.value as String
+    send Length { value = written } to length_gene get { value as size }
     if size = 0, return Whole { value = -1 }
     n = 0
     i = 0
     loop
         if i ≥ size, break
-        d = digits[trimmed.value[i]]
+        d = digits[written[i]]
         if d = null, return Whole { value = -1 }
         n = n * 10 + d
         i += 1
@@ -1000,43 +1073,45 @@ WholeNumber { text } =>
 
 | Ctrl+G: `12` or `12:5` — the line (and column), counted from 1; past
 | the end, the last.
-GoToLine { text } =>
+GoToLine { text ∈ String } =>
     if file = null, return Nothing
-    emit Split { value = text, separator = ":" } to texts get parts
-    emit WholeNumber { text = parts.value[0] } to this get line_no
+    send Split { value = text, separator = ":" } to texts get parts
+    asked = parts.value as Array of String
+    send WholeNumber { text = asked[0] } to this get line_no
     if line_no.value < 1
         message = "Not a line number: " + text
         return Nothing
-    emit Length { value = file.lines } to core get { value as count }
+    send Length { value = file.lines } to length_gene get { value as count }
     row = line_no.value - 1
     if row > count - 1, row = count - 1
     col = 0
-    if parts.value[1] ≠ null
-        emit WholeNumber { text = parts.value[1] } to this get col_no
+    if asked[1] ≠ null
+        send WholeNumber { text = asked[1] } to this get col_no
         if col_no.value ≥ 1, col = col_no.value - 1
-    emit Length { value = file.lines[row] } to core get { value as size }
+    send Length { value = file.lines[row] } to length_gene get { value as size }
     if col > size, col = size
     file = file + { row = row, col = col, want = col, anchor = null, extra = null }
     return Went
 
 | Ctrl+H: every `find` in the file (case left aside, as Find) made `put`,
 | as one undo step.
-ReplaceAll { find, put } =>
+ReplaceAll { find ∈ String, put ∈ String } =>
     if file = null, return Nothing
     if file.readonly
         message = "This file is read-only."
         return Refused
-    emit Lower { value = find } to texts get lowered
-    want = lowered.value
-    emit Length { value = want } to core get { value as size }
+    send Lower { value = find } to texts get lowered
+    want = lowered.value as String
+    send Length { value = want } to length_gene get { value as size }
     lines = []
     count = 0
     loop line over file.lines
-        emit Lower { value = line } to texts get low
+        send Lower { value = line } to texts get low
+        low_line = low.value as String
         out = ""
         at = 0
         loop
-            emit IndexIn { text = low.value, part = want, from = at } to this get spot
+            send IndexIn { text = low_line, part = want, from = at } to editor_gene get spot
             if spot.value < 0, break
             out = out + line[at, spot.value) + put
             at = spot.value + size
@@ -1048,7 +1123,7 @@ ReplaceAll { find, put } =>
     undo += { lines = file.lines, row = file.row, col = file.col }
     redo = []
     last_edit = ""
-    emit Length { value = lines[file.row] } to core get { value as here }
+    send Length { value = lines[file.row] } to length_gene get { value as here }
     col = file.col
     if col > here, col = here
     file = file + { lines = lines, col = col, want = col, anchor = null, extra = null, dirty = true }
@@ -1056,26 +1131,26 @@ ReplaceAll { find, put } =>
     return Replaced
 
 | `buffer` shown in the group in `slot`, in its tab, and focused.
-Show { buffer, slot } =>
-    emit Stash to this
-    emit OpenIn { groups = groups, slot = slot, buffer = buffer } to this get opened_tab
+Show { buffer ∈ View, slot ∈ String } =>
+    send Stash to this
+    send OpenIn { groups = groups, slot = slot, buffer = buffer } to tabs_gene get opened_tab
     groups = opened_tab.groups
     current = opened_tab.current
-    emit Unstash to this
+    send Unstash to this
     return Shown
 
 | `file`, with its undo history, put back into its tab.
 Stash =>
     if file = null, return Nothing
-    emit NoteSpot to this
-    emit PutActive { groups = groups, current = current, buffer = file + { undo = undo, redo = redo } } to this get put
+    send NoteSpot to this
+    send PutActive { groups = groups, current = current, buffer = file + { undo = undo, redo = redo } } to tabs_gene get put
     groups = put.groups
     return Stashed
 
 | What the focused group shows decides what has the keys; a file is taken
 | out of its tab to be worked on.
 Unstash =>
-    emit Active { groups = groups, current = current } to this get shown
+    send Active { groups = groups, current = current } to tabs_gene get shown
     view = shown.buffer
     file = null
     undo = []
@@ -1087,39 +1162,40 @@ Unstash =>
     if view.kind = "terminal", focus = "terminal"
     if view.kind = "file"
         focus = "editor"
-        file = view
+        file = view as File
         if file.undo ≠ null, undo = file.undo
         if file.redo ≠ null, redo = file.redo
     return Unstashed
 
 ShowShortcuts =>
-    emit Shortcuts { table = keytable } to this get help
-    emit EditorSlot to this get into
-    emit Show { buffer = { kind = "file", path = "Keyboard Shortcuts", store = "help", lines = help.lines, row = 0, col = 0, want = 0, top = 0, left = 0, dirty = false, readonly = true }, slot = into.slot } to this
+    send Shortcuts { table = keytable } to keys_gene get help
+    send EditorSlot to this get into
+    send Show { buffer = { kind = "file", path = "Keyboard Shortcuts", store = "help", lines = help.lines, row = 0, col = 0, want = 0, top = 0, left = 0, dirty = false, readonly = true }, slot = into.slot } to this
     return Shown
 
-EditorKey { name, text } =>
+EditorKey { name ∈ String, text ∈ String } =>
+    if file = null, return Nothing
     | The clipboard: Ctrl+C copies the selection, Ctrl+X cuts it, Ctrl+V
     | pastes over it — not keybindings, so the shell's
     | Ctrl+C stay theirs.
     if name = "ctrl+c" or name = "ctrl+x"
-        emit SelectedText { buffer = file } to this get picked
+        send SelectedText { buffer = file } to editor_gene get picked
         if picked.text = ""
             message = "Nothing is selected — Shift+arrows or Ctrl+A select"
             return Refused
-        emit CopyText { text = picked.text } to this
+        send CopyText { text = picked.text } to this
         if name = "ctrl+c", return Copied
     edited = null
     if name = "ctrl+x"
-        emit DeleteSelection { buffer = file } to this get cut
+        send DeleteSelection { buffer = file } to editor_gene get cut
         edited = cut
     if name = "ctrl+v"
-        emit PasteText to this get pasted
+        send PasteText to this get pasted
         if pasted.text = "", return Nothing
-        emit InsertText { buffer = file, text = pasted.text } to this get put_in
+        send InsertText { buffer = file, text = pasted.text } to editor_gene get put_in
         edited = put_in
     if edited = null
-        emit EditAll { buffer = file, name = name, text = text, page = editor_page } to this get keyed
+        send EditAll { buffer = file, name = name, text = text, page = editor_page } to editor_gene get keyed
         edited = keyed
     if edited ∈ Exception
         message = "Error: " + edited.message
@@ -1136,7 +1212,7 @@ EditorKey { name, text } =>
     if text ≠ "" and text ≠ " ", kind = "type"
     if not (kind = "type" and last_edit = "type")
         undo += { lines = file.lines, row = file.row, col = file.col }
-        emit Length { value = undo } to core get { value as kept }
+        send Length { value = undo } to length_gene get { value as kept }
         if kept > max_undo, undo = undo[1, length)
     redo = []
     last_edit = kind
@@ -1145,7 +1221,7 @@ EditorKey { name, text } =>
 
 | The open file's text replaced whole, as one edit (what a paste of
 | everything would be).
-SetLines { lines } =>
+SetLines { lines ∈ Array of String } =>
     if file = null or file.readonly, return Nothing
     undo += { lines = file.lines, row = file.row, col = file.col }
     file = file + { lines = lines, row = 0, col = 0, want = 0, dirty = true }
@@ -1153,7 +1229,7 @@ SetLines { lines } =>
     return Changed
 
 Undo =>
-    emit Length { value = undo } to core get { value as count }
+    send Length { value = undo } to length_gene get { value as count }
     if file = null or count = 0, return Nothing
     redo += { lines = file.lines, row = file.row, col = file.col }
     file = file + undo[count - 1] + { dirty = true, anchor = null, extra = null }
@@ -1163,7 +1239,7 @@ Undo =>
     return Undone
 
 Redo =>
-    emit Length { value = redo } to core get { value as count }
+    send Length { value = redo } to length_gene get { value as count }
     if file = null or count = 0, return Nothing
     undo += { lines = file.lines, row = file.row, col = file.col }
     file = file + redo[count - 1] + { dirty = true, anchor = null, extra = null }
@@ -1173,134 +1249,136 @@ Redo =>
     return Redone
 
 | `buffer` written where it came from.
-WriteBuffer { buffer } =>
-    emit Join { value = buffer.lines, separator = "\n" } to texts get joined
+WriteBuffer { buffer ∈ { path ∈ String, store ∈ String, lines ∈ Array of String, … } } =>
+    send Join { value = buffer.lines, separator = "\n" } to texts get joined
     store = files
     if buffer.store = "prefs", store = prefs
-    emit WriteFile { path = buffer.path, content = joined.value } to store get written
+    send WriteFile { path = buffer.path, content = joined.value } to store get written
     if written ∈ Exception, return Failed { reason = written.message }
     return Written
 
 SaveFile =>
     if file = null, return Nothing
     if file.readonly, return Nothing
-    emit WriteBuffer { buffer = file } to this get written
+    send WriteBuffer { buffer = file } to this get written
     if written ∈ Failed
         message = "Error: " + written.reason
         return Failed
-    emit Join { value = file.lines, separator = "\n" } to texts get saved_text
-    file = file + { dirty = false, disk_base = saved_text.value }
+    send Join { value = file.lines, separator = "\n" } to texts get saved_text
+    file = file + { dirty = false, disk_base = saved_text.value as String }
     message = "Saved " + file.path
     | Saving settings.json is how an edit to it takes effect.
     if file.store = "prefs" and file.path = "settings.json"
-        emit LoadSettings to this get loaded
+        send LoadSettings to this get loaded
         if loaded.problem = "", message = "Settings saved and applied"
     if file.store = "prefs" and file.path = "keybindings.json"
-        emit LoadKeybindings to this get bindings
+        send LoadKeybindings to this get bindings
         if bindings.problem = "", message = "Keyboard shortcuts saved and applied"
     return Saved
 
 | Every file with unsaved changes written — before exit, when asked.
 SaveAll =>
-    emit Stash to this
-    emit WithHidden to this get everything
+    send Stash to this
+    send WithHidden to this get everything
     loop group over everything.groups
         loop tab over group.tabs
-            if tab.kind = "file" and tab.dirty
-                emit WriteBuffer { buffer = tab } to this get written
+            if tab.kind = "file" and tab.dirty = true
+                send WriteBuffer { buffer = tab as File } to this get written
                 if written ∈ Failed
                     message = "Error: " + tab.path + ": " + written.reason
                     return Failed
     return Saved
 
 RequestClose =>
-    emit Active { groups = groups, current = current } to this get shown
+    send Active { groups = groups, current = current } to tabs_gene get shown
     if shown.buffer = null, return Nothing
-    if shown.buffer.kind = "terminal", emit Close { id = shown.buffer.id } to shells
+    if shown.buffer.kind = "terminal", send Close { id = shown.buffer.id } to shells
     if shown.buffer.kind = "explorer"
-        emit HideExplorer to this
+        send HideExplorer to this
         return Closed
     if file ≠ null and file.dirty
         prompt = { kind = "close", label = "Save changes to " + file.path + "? (y / n / Escape) ", text = "" }
         return Asked
-    emit CloseFile to this
+    send CloseFile to this
     return Closed
 
 | The focused tab closed; its group goes when it was the last one there.
 CloseFile =>
-    emit Stash to this
-    emit CloseTab { groups = groups, current = current } to this get closed
+    send Stash to this
+    send CloseTab { groups = groups, current = current } to tabs_gene get closed
     groups = closed.groups
     current = closed.current
-    emit Unstash to this
+    send Unstash to this
     return Closed
 
 RequestQuit =>
-    emit Stash to this
-    emit WithHidden to this get everything
-    emit Unsaved { groups = everything.groups } to this get unsaved
+    send Stash to this
+    send WithHidden to this get everything
+    send Unsaved { groups = everything.groups } to tabs_gene get unsaved
     if unsaved.count = 1
         prompt = { kind = "quit", label = "Save changes to " + unsaved.first + " before exit? (y / n / Escape) ", text = "" }
         return Asked
     if unsaved.count > 1
         prompt = { kind = "quit", label = "" + unsaved.count + " files have unsaved changes. Save them all before exit? (y / n / Escape) ", text = "" }
         return Asked
-    emit Quit to this
+    send Quit to this
     return Quitting
 
 Quit =>
     running = false
-    emit WithHidden to this get everything
-    emit Terminals { groups = everything.groups } to this get open_terminals
+    send WithHidden to this get everything
+    send Terminals { groups = everything.groups } to tabs_gene get open_terminals
     loop id over open_terminals.ids
-        emit Close { id = id } to shells
+        | One whose program just ended is closed already.
+        send Close { id = id } to shells get closed
+        if closed ∈ Exception, continue
     if control ≠ null
-        emit Stop to control_server
-        emit DropControl { descriptor = control.descriptor } to this
+        send Stop to control_server
+        send DropControl { descriptor = control.descriptor } to this
         control = null
-    emit Stop {} to term
+    send Stop {} to term
     return Quitting
 
 | Where the settings are kept: `dir`/settings.json. Loads them.
-SettingsAt { dir } =>
-    emit Config { base_path = dir } to prefs get configured
+SettingsAt { dir ∈ String } =>
+    send Config { base_path = dir } to prefs get configured
     if configured ∈ Exception
         message = "Error: settings: " + configured.message
         return Failed
-    settings_dir = configured.base_path
-    emit LoadKeybindings to this
-    emit LoadSettings to this get loaded
+    settings_dir = configured.base_path as String
+    send LoadKeybindings to this
+    send LoadSettings to this get loaded
     return loaded
 
 | keybindings.json read and turned into the key table. A missing file is
 | the defaults; a bad entry is left out, and the status bar says why.
 LoadKeybindings =>
-    emit Exists { path = "keybindings.json" } to prefs get there
-    text = null
-    if there.is_file
-        emit ReadFile { path = "keybindings.json" } to prefs get read
-        if read ∉ Exception, text = read.content
-    emit ReadBindings { text = text } to this get table
+    send Exists { path = "keybindings.json" } to prefs get there
+    text ∈ String ∪ Null = null
+    if there.is_file = true
+        send ReadFile { path = "keybindings.json" } to prefs get read
+        if read ∉ Exception, text = read.content as String
+    send ReadBindings { text = text } to keys_gene get table
     keytable = table
     if table.problem ≠ "", message = "Error: " + table.problem
     return table
 
 | settings.json read, checked and applied. A missing file is the defaults.
 LoadSettings =>
-    emit Exists { path = "settings.json" } to prefs get there
-    text = null
-    if there.is_file
-        emit ReadFile { path = "settings.json" } to prefs get read
-        if read ∉ Exception, text = read.content
-    emit ReadSettings { text = text } to this get read_back
+    send Exists { path = "settings.json" } to prefs get there
+    text ∈ String ∪ Null = null
+    if there.is_file = true
+        send ReadFile { path = "settings.json" } to prefs get read
+        if read ∉ Exception, text = read.content as String
+    send ReadSettings { text = text } to settings_gene get read_back
     settings = read_back.values
     if settings["workbench.sideBar.location"] = "right" and explorer_slot = "l", explorer_slot = "r"
     if settings["workbench.sideBar.location"] = "left" and explorer_slot = "r", explorer_slot = "l"
     sizes = {
-        left = settings["workbench.layout.left"]
-        right = settings["workbench.layout.right"]
-        top = settings["workbench.layout.top"]
-        bottom = settings["workbench.layout.bottom"]
+        left = settings["workbench.layout.left"] as Number
+        right = settings["workbench.layout.right"] as Number
+        top = settings["workbench.layout.top"] as Number
+        bottom = settings["workbench.layout.bottom"] as Number
     }
     if read_back.problem ≠ "", message = "Error: " + read_back.problem
     return read_back
@@ -1308,40 +1386,40 @@ LoadSettings =>
 | One setting changed from inside the ide (Ctrl+B, moving or resizing the
 | explorer): applied, and written to settings.json — which, if it is open
 | and unedited, shows the change too.
-StoreSetting { key, value ∈ Any } =>
+StoreSetting { key ∈ String, value ∈ Any } =>
     settings = settings + { "$key" = value }
-    emit WriteSettings { values = settings } to this get written_text
-    emit WriteFile { path = "settings.json", content = written_text.text } to prefs get written
+    send WriteSettings { values = settings } to settings_gene get written_text
+    send WriteFile { path = "settings.json", content = written_text.text } to prefs get written
     if written ∈ Exception
         message = "Error: settings could not be saved: " + written.message
-    emit LoadSettings to this
+    send LoadSettings to this
     if file ≠ null and file.store = "prefs" and file.path = "settings.json" and not file.dirty
-        emit Split { value = written_text.text, separator = "\n" } to texts get fresh
-        file = file + { lines = fresh.value }
+        send Split { value = written_text.text, separator = "\n" } to texts get fresh
+        file = file + { lines = fresh.value as Array of String }
     return Stored
 
 | settings.json (Ctrl+,) or keybindings.json in the editor, made first if
 | there is none yet.
-OpenPrefsFile { name } =>
-    emit Exists { path = name } to prefs get there
-    if not there.is_file
+OpenPrefsFile { name ∈ String } =>
+    send Exists { path = name } to prefs get there
+    if there.is_file ≠ true
         first_text = "[\n]\n"
         if name = "settings.json"
-            emit WriteSettings { values = settings } to this get written_settings
+            send WriteSettings { values = settings } to settings_gene get written_settings
             first_text = written_settings.text
-        emit WriteFile { path = name, content = first_text } to prefs
-    emit ReadFile { path = name } to prefs get read
+        send WriteFile { path = name, content = first_text } to prefs
+    send ReadFile { path = name } to prefs get read
     if read ∈ Exception
         message = "Error: " + read.message
         return Failed
-    emit Split { value = read.content, separator = "\n" } to texts get split
-    emit EditorSlot to this get into
-    emit Show { buffer = { kind = "file", path = name, store = "prefs", lines = split.value, row = 0, col = 0, want = 0, top = 0, left = 0, dirty = false, readonly = false }, slot = into.slot } to this
+    send Split { value = read.content, separator = "\n" } to texts get split
+    send EditorSlot to this get into
+    send Show { buffer = { kind = "file", path = name, store = "prefs", lines = split.value as Array of String, row = 0, col = 0, want = 0, top = 0, left = 0, dirty = false, readonly = false }, slot = into.slot } to this
     return Opened
 
 | Everything the screen is drawn from, in one particle.
 State =>
-    emit Stash to this
+    send Stash to this
     return IdeState {
         groups = groups
         current = current
@@ -1364,9 +1442,11 @@ State =>
 
 | The screen of every terminal a group shows, each told first how big it
 | is when that changed.
-TerminalScreens { placed } =>
+TerminalScreens { placed ∈ Array of { id ∈ Number, x ∈ Number, width ∈ Number, height ∈ Number, … } } =>
     screens = {}
     loop pane over placed
+        | The welcome pane stands for no group.
+        if pane.id < 0, continue
         group = groups[pane.id]
         view = group.tabs[group.active]
         if view.kind = "terminal"
@@ -1375,24 +1455,24 @@ TerminalScreens { placed } =>
             high = pane.height - 1
             size = "" + wide + "x" + high
             if terminal_sizes["$view.id"] ≠ size and wide > 0 and high > 0
-                emit Resize { id = view.id, cols = wide, rows = high } to shells
+                send Resize { id = view.id, cols = wide, rows = high } to shells
                 terminal_sizes = terminal_sizes + { "$view.id" = size }
             back = terminal_scrolls["$view.id"]
             if back = null, back = 0
-            emit Screen { id = view.id, scroll = back } to shells get screen
+            send Screen { id = view.id, scroll = back } to shells get screen
             | Scrolled no further than there was.
-            if screen ∉ Exception, terminal_scrolls = terminal_scrolls + { "$view.id" = screen.scrolled }
+            if screen ∉ Exception, terminal_scrolls = terminal_scrolls + { "$view.id" = screen.scrolled as Number }
             if screen ∉ Exception, screens = screens + { "$view.id" = screen }
     return Screens { screens = screens }
 
 Render =>
     if not running, return Skipped
-    emit State to this get state
-    emit Placement { state = state } to this get placement
-    emit TerminalScreens { placed = placement.placed } to this get terminal_screens
-    emit Frame { state = state, placement = placement, screens = terminal_screens.screens } to this get screen
+    send State to this get state
+    send Placement { state = state } to render_gene get placement
+    send TerminalScreens { placed = placement.placed } to this get terminal_screens
+    send Frame { state = state, placement = placement, screens = terminal_screens.screens } to render_gene get screen
     if screen ∈ Exception
-        emit Draw { rows = [[{ text = " Error: the screen could not be drawn: " + screen.message, style = "status_warn" }]] } to term
+        send Draw { rows = [[{ text = " Error: the screen could not be drawn: " + screen.message, style = "status_warn" }]] } to term
         return Failed
     tree_top = screen.tree_top
     tree_page = screen.tree_page
@@ -1403,44 +1483,45 @@ Render =>
         if i = current and file ≠ null, file = file + { top = scrolled_view.top, left = scrolled_view.left }
         if i ≠ current
             shown = groups[i].tabs[groups[i].active]
-            emit PutActive { groups = groups, current = i, buffer = shown + { top = scrolled_view.top, left = scrolled_view.left } } to this get scrolled
+            send PutActive { groups = groups, current = i, buffer = shown + { top = scrolled_view.top, left = scrolled_view.left } } to tabs_gene get scrolled
             groups = scrolled.groups
-    emit Draw { overlays = screen.overlays, cursor_row = screen.cursor_row, cursor_col = screen.cursor_col } to term
+    send Draw { overlays = screen.overlays, cursor_row = screen.cursor_row, cursor_col = screen.cursor_col } to term
     return Rendered
 
 | ── Quick open and other windows ───────────────────────────────────────
 
 | A command's output, run in the open folder; "" when it fails.
-RunQuiet { command, args } =>
-    emit Run { command = command, args = args, cwd = folder } to procs get ran
-    if ran ∈ Exception or not ran.success, return Text { text = "" }
-    emit Trim { value = ran.stdout } to texts get out
-    return Text { text = out.value }
+RunQuiet { command ∈ String, args ∈ Array of String } =>
+    send Run { command = command, args = args, cwd = folder } to procs get ran
+    if ran ∈ Exception or ran.success ≠ true, return Text { text = "" }
+    send Trim { value = ran.stdout } to texts get out
+    return Text { text = out.value as String }
 
 | The project's files, a path a line: ripgrep's list (it keeps to
-| .gitignore), else git's, else find's without the usual heavy folders.
+| .gitignore), else git's, else find's without the usual heavy folders;
+| in order of path, whichever it is.
 ProjectFiles =>
-    emit RunQuiet { command = "rg", args = ["--files", "--no-ignore-parent", "--sort", "path", "."] } to this get listed
+    send RunQuiet { command = "rg", args = ["--files", "--no-ignore-parent", "--sort", "path", "."] } to this get listed
     listing = listed.text
     if listing = ""
-        emit RunQuiet { command = "git", args = ["ls-files"] } to this get tracked
+        send RunQuiet { command = "git", args = ["ls-files"] } to this get tracked
         listing = tracked.text
     if listing = ""
-        emit RunQuiet { command = "find", args = [".", "-type", "f", "-not", "-path", "*/.git/*", "-not", "-path", "*/node_modules/*", "-not", "-path", "*/target/*"] } to this get walked
+        send RunQuiet { command = "sh", args = ["-c", "find . -type f -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/target/*' | LC_ALL=C sort"] } to this get walked
         listing = walked.text
     return Text { text = listing }
 
 | Ctrl+T: another terminal — beside the one that has the keys, else in
 | the terminal's place (terminal.location).
 NewHere =>
-    emit NewTerminal { slot = "" } to this
+    send NewTerminal { slot = "" } to this
     return Opened
 
 | Ctrl+Shift+N: another ide, in a window of its own, on the same folder.
 NewWindow =>
     script = "if [ -x ./ide ]; then l=\"\$(pwd)/ide\"; else l=\$(command -v ide || echo \"\$HOME/.local/bin/ide\"); fi; c=\$(command -v cdlvsm-console || echo \"\$HOME/.local/bin/cdlvsm-console\"); if [ -x \"\$c\" ]; then setsid -f \"\$c\" -e \"\$l\" \"\$0\"; elif command -v gnome-terminal >/dev/null; then setsid -f gnome-terminal -- \"\$l\" \"\$0\"; else setsid -f x-terminal-emulator -e \"\$l\" \"\$0\"; fi >/dev/null 2>&1"
-    emit Run { command = "/bin/sh", args = ["-c", script, folder] } to procs get launched
-    if launched ∈ Exception or not launched.success
+    send Run { command = "/bin/sh", args = ["-c", script, folder] } to procs get launched
+    if launched ∈ Exception or launched.success ≠ true
         message = "Another window could not be opened"
         return Failed
     message = "Another ide is opening on " + folder
@@ -1452,93 +1533,93 @@ NewWindow =>
 | folder, or the folder of a file — else at the root.
 NewFile =>
     dir = ""
-    emit FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to this get explorer_at
+    send FindView { groups = groups, path = explorer_view.path, store = explorer_view.store } to tabs_gene get explorer_at
     node = tree[tree_sel]
     if tree_picked and explorer_at.group ≥ 0 and node ≠ null
         if node.is_dir, dir = node.path
         if not node.is_dir
-            emit Split { value = node.path, separator = "/" } to texts get parts
-            emit Length { value = parts.value } to core get { value as depth }
-            emit Join { value = parts.value[0, depth - 1), separator = "/" } to texts get parent
-            dir = parent.value
+            send Split { value = node.path, separator = "/" } to texts get parts
+            steps = parts.value as Array of String
+            send Join { value = steps[0, length - 1), separator = "/" } to texts get parent
+            dir = parent.value as String
     label = "New file (a name ending in / makes a folder): "
     if dir ≠ "", label = "New file in " + dir + "/: "
     prompt = { kind = "new_file", label = label, text = "", dir = dir }
     return Asked
 
 | A path inside the folder, never out of it.
-SafePath { path } =>
-    if path ∉ String, return Checked { ok = false, path = "" }
+SafePath { path ∈ String } =>
     given = path
     if given = "" or given = "/", given = "."
     if given[0, 2) = "./" and given ≠ "./", given = given[2, length)
     if given = "./", given = "."
     if given[0] = "/" or given[0] = "~", return Checked { ok = false, path = given }
-    emit Split { value = given, separator = "/" } to texts get parts
-    loop part over parts.value
+    send Split { value = given, separator = "/" } to texts get parts
+    loop part over parts.value as Array of String
         if part = "..", return Checked { ok = false, path = given }
     return Checked { ok = true, path = given }
 
 | The file (or, with a trailing `/`, the folder) made, shown in the
 | explorer, and a file opened.
-CreateNewFile { dir, name } =>
-    emit Trim { value = name } to texts get trimmed
-    given = trimmed.value
+CreateNewFile { dir ∈ String, name ∈ String } =>
+    send Trim { value = name } to texts get trimmed
+    given = trimmed.value as String
     if given = "", return Nothing
     is_folder = given[length - 1] = "/"
     if is_folder, given = given[0, length - 1)
     path = given
     if dir ≠ "", path = dir + "/" + given
-    emit SafePath { path = path } to this get safe
+    send SafePath { path = path } to this get safe
     if not safe.ok or safe.path = "."
         message = "Error: " + path + " is not a name inside the folder"
         return Failed
-    emit Exists { path = safe.path } to files get there
-    if there ∉ Exception and (there.is_file or there.is_dir)
+    send Exists { path = safe.path } to files get there
+    if there ∉ Exception and (there.is_file = true or there.is_dir = true)
         message = "Error: " + safe.path + " is there already"
         return Failed
     made = null
     if is_folder
-        emit CreateDir { path = safe.path } to files get made_dir
+        send CreateDir { path = safe.path } to files get made_dir
         made = made_dir
     if not is_folder
-        emit WriteFile { path = safe.path, content = "" } to files get made_file
+        send WriteFile { path = safe.path, content = "" } to files get made_file
         made = made_file
     if made ∈ Exception
         message = "Error: " + made.message
         return Failed
-    emit RefreshTree { reveal = safe.path } to this
-    if not is_folder, emit OpenFile { path = safe.path } to this
+    send RefreshTree { reveal = safe.path } to this
+    if not is_folder, send OpenFile { path = safe.path } to this
     message = "Created " + safe.path
     return Created
 
 | The explorer read again from the disk, its open folders open still, and
 | the folders on the way to `reveal` opened and it selected.
-RefreshTree { reveal } =>
+RefreshTree { reveal ∈ String } =>
     opened = {}
     loop node over tree
         if node.is_dir and node.open, opened = opened + { "$node.path" = true }
-    emit Split { value = reveal, separator = "/" } to texts get parts
-    emit Length { value = parts.value } to core get { value as depth }
+    send Split { value = reveal, separator = "/" } to texts get parts
+    steps = parts.value as Array of String
+    send Length { value = steps } to length_gene get { value as depth }
     on_the_way = ""
-    loop i, part over parts.value
+    loop i, part over steps
         if i < depth - 1
             if on_the_way ≠ "", on_the_way = on_the_way + "/"
             on_the_way = on_the_way + part
             opened = opened + { "$on_the_way" = true }
-    emit ListDir { path = "." } to files get listing
+    send ListDir { path = "." } to files get listing
     if listing ∈ Exception, return Failed
-    emit Children { entries = listing.entries, parent = "", depth = 0 } to this get kids
+    send Children { entries = listing.entries as Entries, parent = "", depth = 0 } to tree_gene get kids
     nodes = kids.nodes
     i = 0
     loop
         node = nodes[i]
         if node = null, break
         if node.is_dir and opened[node.path] = true
-            emit ListDir { path = node.path } to files get inner
+            send ListDir { path = node.path } to files get inner
             if inner ∉ Exception
-                emit Children { entries = inner.entries, parent = node.path, depth = node.depth + 1 } to this get inner_kids
-                emit Expand { nodes = nodes, index = i, children = inner_kids.nodes } to this get grown
+                send Children { entries = inner.entries as Entries, parent = node.path, depth = node.depth + 1 } to tree_gene get inner_kids
+                send Expand { nodes = nodes, index = i, children = inner_kids.nodes } to tree_gene get grown
                 nodes = grown.nodes
         i += 1
     tree = nodes
@@ -1560,21 +1641,21 @@ NoteSpot =>
         apart = here.row - last.row
         if apart < 0, apart = 0 - apart
         if apart < 10
-            spots = spots[0, spot_at) + [here] + spots (spot_at, length)
+            spots = spots[0, spot_at) + [here] + spots(spot_at, length)
             return Moved
     kept = spots[0, spot_at + 1) + [here]
-    emit Length { value = kept } to core get { value as count }
+    send Length { value = kept } to length_gene get { value as count }
     if count > max_spots, kept = kept[count - max_spots, count)
     spots = kept
-    emit Length { value = spots } to core get { value as now }
+    send Length { value = spots } to length_gene get { value as now }
     spot_at = now - 1
     return Kept
 
 | Alt+← (`step` -1) / Alt+→ (1): the spot before or after the one in use,
 | its file opened and the cursor put back there.
-GoSpot { step } =>
-    emit NoteSpot to this
-    emit Length { value = spots } to core get { value as count }
+GoSpot { step ∈ Number } =>
+    send NoteSpot to this
+    send Length { value = spots } to length_gene get { value as count }
     target = spot_at + step
     if target < 0 or target ≥ count
         message = "Nowhere further to go"
@@ -1582,9 +1663,9 @@ GoSpot { step } =>
     spot = spots[target]
     spot_at = target
     navigating = true
-    emit OpenFile { path = spot.path } to this get opened
+    send OpenFile { path = spot.path } to this get opened
     if opened ∈ Opened and file ≠ null and file.path = spot.path
-        emit Length { value = file.lines } to core get { value as size }
+        send Length { value = file.lines } to length_gene get { value as size }
         row = spot.row
         if row ≥ size, row = size - 1
         if row < 0, row = 0
@@ -1599,10 +1680,10 @@ GoSpot { step } =>
 | they are shown; put away if they have the keys.
 
 | The pane of `kind` ("explorer", "terminal", "file") toggled.
-TogglePane { kind } =>
-    emit Active { groups = groups, current = current } to this get shown
+TogglePane { kind ∈ String } =>
+    send Active { groups = groups, current = current } to tabs_gene get shown
     if shown.buffer ≠ null and shown.buffer.kind = kind
-        emit HidePane { kind = kind } to this
+        send HidePane { kind = kind } to this
         return Hidden
     | Shown somewhere: the keys to it (the active tab of that kind first).
     where = null
@@ -1613,25 +1694,25 @@ TogglePane { kind } =>
         loop ti, tab over group.tabs
             if where = null and tab.kind = kind, where = { group = gi, tab = ti }
     if where ≠ null
-        emit Reveal { group = where.group, tab = where.tab } to this
+        send Reveal { group = where.group, tab = where.tab } to this
         return Focused
     if kind = "terminal" or kind = "file"
-        emit Length { value = hidden_panes[kind] } to core get { value as kept }
+        send Length { value = hidden_panes[kind] } to length_gene get { value as kept }
         if kept > 0
-            emit RestorePane { kind = kind } to this
+            send RestorePane { kind = kind } to this
             return Restored
-    if kind = "explorer", emit ShowExplorer { focused = true } to this
-    if kind = "terminal", emit NewTerminal { slot = "" } to this
+    if kind = "explorer", send ShowExplorer { focused = true } to this
+    if kind = "terminal", send NewTerminal { slot = "" } to this
     if kind = "file", message = "No file is open — Ctrl+N makes one, the Explorer opens one"
     return Shown
 
 | The pane of `kind` put away: the explorer closed (it comes back as it
 | was), terminals and files kept in `hidden_panes`.
-HidePane { kind } =>
+HidePane { kind ∈ String } =>
     if kind = "explorer"
-        emit HideExplorer to this
+        send HideExplorer to this
         return Hidden
-    emit Stash to this
+    send Stash to this
     kept = hidden_panes[kind]
     if kept = null, kept = []
     left = []
@@ -1643,45 +1724,45 @@ HidePane { kind } =>
                 kept += { slot = group.slot, view = tab, active = gi = current and ti = group.active }
             if tab.kind ≠ kind
                 if ti = group.active
-                    emit Length { value = tabs } to core get { value as at }
+                    send Length { value = tabs } to length_gene get { value as at }
                     active = at
                 tabs += tab
-        emit Length { value = tabs } to core get { value as count }
+        send Length { value = tabs } to length_gene get { value as count }
         if count > 0, left += group + { tabs = tabs, active = active }
     groups = left
     hidden_panes = hidden_panes + { "$kind" = kept }
-    emit Refocus { groups = groups } to this get next
+    send Refocus { groups = groups } to tabs_gene get next
     current = next.index
-    emit Unstash to this
+    send Unstash to this
     return Hidden
 
 | Terminals or files put away brought back, each to where it was, the one
 | that had the keys given them again.
-RestorePane { kind } =>
+RestorePane { kind ∈ String } =>
     kept = hidden_panes[kind]
     if kept = null, return Nothing
-    emit Length { value = kept } to core get { value as count }
+    send Length { value = kept } to length_gene get { value as count }
     if count = 0, return Nothing
     hidden_panes = hidden_panes + { "$kind" = [] }
-    emit Stash to this
+    send Stash to this
     focus_view = kept[0].view
     loop item over kept
-        emit OpenIn { groups = groups, slot = item.slot, buffer = item.view } to this get opened_back
+        send OpenIn { groups = groups, slot = item.slot, buffer = item.view } to tabs_gene get opened_back
         groups = opened_back.groups
         if item.active, focus_view = item.view
-    emit FindView { groups = groups, path = focus_view.path, store = focus_view.store } to this get at
+    send FindView { groups = groups, path = focus_view.path, store = focus_view.store } to tabs_gene get at
     if at.group ≥ 0
         held = groups[at.group] + { active = at.tab }
-        groups = groups[0, at.group) + [held] + groups (at.group, length)
+        groups = groups[0, at.group) + [held] + groups(at.group, length)
         current = at.group
-    emit Unstash to this
+    send Unstash to this
     return Restored
 
 | `groups` and the panes put away, as one list of groups: what quitting
 | must save and close.
 WithHidden =>
     away = hidden_panes.terminal + hidden_panes.file
-    emit Length { value = away } to core get { value as count }
+    send Length { value = away } to length_gene get { value as count }
     if count = 0, return All { groups = groups }
     views = []
     loop item over away
@@ -1692,48 +1773,49 @@ WithHidden =>
 | Requests and keys share the event queue. Replies contain layout only.
 
 StartControl =>
-    emit Run { command = "python3", args = [control_helper, "init"] } to procs get initialized
-    if initialized ∈ Exception or not initialized.success, return Failed { reason = "python3 is required for IDE control" }
-    emit Parse { text = initialized.stdout } to control_json get parsed
+    send Run { command = "python3", args = [control_helper, "init"] } to procs get initialized
+    if initialized ∈ Exception or initialized.success ≠ true, return Failed { reason = "python3 is required for IDE control" }
+    send Parse { text = initialized.stdout } to control_json get parsed
     if parsed ∈ Exception, return Failed { reason = "invalid IDE control initialization" }
-    pending = parsed.value
-    emit Config { host = "127.0.0.1", port = 0 } to control_server get configured
+    pending = parsed.value as Control
+    send Config { host = "127.0.0.1", port = 0 } to control_server get configured
     if configured ∈ Exception
-        emit DropControl { descriptor = pending.descriptor } to this
+        send DropControl { descriptor = pending.descriptor } to this
         return Failed { reason = configured.message }
-    emit Listen to control_server get listening
-    if listening ∈ Exception or not listening.ok
-        emit DropControl { descriptor = pending.descriptor } to this
+    send Listen to control_server get listening
+    if listening ∈ Exception or listening.ok ≠ true
+        send DropControl { descriptor = pending.descriptor } to this
         return Failed { reason = "IDE control could not listen" }
     ready = pending + { port = listening.port }
-    emit Run { command = "python3", args = [control_helper, "publish"], stdin = "$ready" } to procs get published
-    if published ∈ Exception or not published.success
-        emit Stop to control_server
-        emit DropControl { descriptor = pending.descriptor } to this
+    send Run { command = "python3", args = [control_helper, "publish"], stdin = "$ready" } to procs get published
+    if published ∈ Exception or published.success ≠ true
+        send Stop to control_server
+        send DropControl { descriptor = pending.descriptor } to this
         return Failed { reason = "IDE control descriptor could not be published" }
     control = ready
-    emit Get { name = "PATH", default = "/usr/local/bin:/usr/bin:/bin" } to vars get inherited_path
-    control_search_path = ready.bin + ":" + inherited_path.value
+    send Get { name = "PATH", default = "/usr/local/bin:/usr/bin:/bin" } to vars get inherited_path
+    control_search_path = ready.bin + ":" + (inherited_path.value as String)
     return Connected
 
-DropControl { descriptor } =>
-    emit Run { command = "python3", args = [control_helper, "--session-file", descriptor, "cleanup"] } to procs
+DropControl { descriptor ∈ String } =>
+    send Run { command = "python3", args = [control_helper, "--session-file", descriptor, "cleanup"] } to procs
     return Dropped
 
-Request { method, path, body, headers } =>
+Request { method ∈ String, path ∈ String, body ∈ String, headers ∈ Object, … } =>
     if control = null, return Response { status = 503, body = "{\"error\":\"IDE control is not running\"}", content_type = "application/json" }
     if headers.authorization ≠ "Bearer " + control.token, return Response { status = 401, body = "{\"error\":\"unauthorized\"}", content_type = "application/json" }
     if method ≠ "POST" or path ≠ "/v1/control", return Response { status = 404, body = "{\"error\":\"unknown control route\"}", content_type = "application/json" }
-    emit Parse { text = body } to control_json get parsed
+    send Parse { text = body } to control_json get parsed
     if parsed ∈ Exception, return Response { status = 400, body = "{\"error\":\"invalid JSON\"}", content_type = "application/json" }
-    emit ControlAction { request = parsed.value } to this get result
+    send ControlAction { request = parsed.value } to this get result
     status = 200
     if result.ok = false, status = 400
     return Response { status = status, body = "$result", content_type = "application/json" }
 
 ControlState =>
-    emit State to this get snapshot
-    emit Placement { state = snapshot } to this get placement
+    if control = null, return ControlError { ok = false, error = "IDE control is not running" }
+    send State to this get snapshot
+    send Placement { state = snapshot } to render_gene get placement
     panes = []
     loop gi, group over groups
         bounds = null
@@ -1745,12 +1827,12 @@ ControlState =>
         panes += { terminal = item.view.control_id, slot = item.slot, active = false, hidden = true, bounds = null }
     return ControlResult { ok = true, version = 1, session = control.session, project = folder, terminals = panes, sizes = sizes, cols = cols, rows = rows }
 
-ControlAction { request } =>
+ControlAction { request ∈ Any } =>
     if request ∉ Object, return ControlError { ok = false, error = "request must be an object" }
     if request.version ≠ 1, return ControlError { ok = false, error = "unsupported control version" }
     if control = null or request.session ≠ control.session, return ControlError { ok = false, error = "IDE session is closed or does not match" }
     if request.action = "state"
-        emit ControlState to this get state
+        send ControlState to this get state
         return state
     if request.action ≠ "move" and request.action ≠ "resize", return ControlError { ok = false, error = "unknown action" }
     if request.terminal ∉ String or request.terminal = "", return ControlError { ok = false, error = "a terminal identifier is required" }
@@ -1760,7 +1842,9 @@ ControlAction { request } =>
             if view.kind = "terminal" and view.control_id = request.terminal, where = { group = gi, tab = ti }
     if where = null, return ControlError { ok = false, error = "terminal is closed, hidden or does not exist" }
     if request.action = "move" and request.slot ∉ String, return ControlError { ok = false, error = "slot must be a string" }
-    if request.action = "move" and slot_known[request.slot] ≠ true, return ControlError { ok = false, error = "unknown slot" }
+    into = ""
+    if request.slot ∈ String, into = request.slot
+    if request.action = "move" and slot_known[into] ≠ true, return ControlError { ok = false, error = "unknown slot" }
     delta = request.delta
     key = ""
     size = 0
@@ -1786,14 +1870,14 @@ ControlAction { request } =>
             least = 3
             limit = rows - 7
         if limit < least, return ControlError { ok = false, error = "screen is too small to resize this track" }
-        size = sizes[key] + delta
+        size = sizes[key] + (delta as Number)
         if size < least, size = least
         if size > limit, size = limit
     | Validate before changing focus. Reveal the exact originating tab even
     | when the person has since focused something else.
-    emit Reveal { group = where.group, tab = where.tab } to this
-    if request.action = "move", emit MoveCurrent { into = request.slot } to this
-    if request.action = "resize", emit StoreSetting { key = "workbench.layout." + key, value = size } to this
-    emit Render to this
-    emit ControlState to this get state
+    send Reveal { group = where.group, tab = where.tab } to this
+    if request.action = "move", send MoveCurrent { into = into } to this
+    if request.action = "resize", send StoreSetting { key = "workbench.layout." + key, value = size } to this
+    send Render to this
+    send ControlState to this get state
     return state

@@ -1,0 +1,18 @@
+| Length — how long a text or a list is, for every other gene. The texts'
+| and the lists' own organelles know it; the ide hands them over when it
+| links them.
+
+texts = null
+lists = null
+
+LengthUses { strings ∈ Any, arrays ∈ Any } =>
+    texts = strings
+    lists = arrays
+    return Using
+
+Length { value ∈ String ∪ Array } =>
+    if value ∈ String
+        send Length { value = value } to texts get characters
+        return Size { value = characters.value as Number }
+    send Length { value = value } to lists get items
+    return Size { value = items.value as Number }

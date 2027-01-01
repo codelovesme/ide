@@ -8,6 +8,8 @@
 | A node is `{ path, name, depth, is_dir, open }`; `path` is relative to
 | the folder that is open.
 
+type Node = { path ∈ String, name ∈ String, depth ∈ Number, is_dir ∈ Boolean, open ∈ Boolean, … }
+
 hidden = { ".git" = true }
 
 | Enough levels for any tree a person opens by hand.
@@ -15,7 +17,7 @@ levels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 
 
 | The entries of one `ListDir`, as nodes one level under `parent`:
 | folders first, then files, each in name order (`ListDir`'s own).
-Children { entries, parent, depth } =>
+Children { entries ∈ Array of { name ∈ String, is_dir ∈ Boolean, … }, parent ∈ String, depth ∈ Number } =>
     dirs = []
     files = []
     loop entry over entries
@@ -29,12 +31,12 @@ Children { entries, parent, depth } =>
 
 | `nodes` with the children of the node at `index` put in after it, and
 | that node marked open.
-Expand { nodes, index, children } =>
+Expand { nodes ∈ Array of Node, index ∈ Number, children ∈ Array of Node } =>
     node = nodes[index] + { open = true }
     return TreeNodes { nodes = nodes[0, index) + [node] + children + nodes(index, length) }
 
 | `nodes` with everything under the node at `index` taken out.
-Collapse { nodes, index } =>
+Collapse { nodes ∈ Array of Node, index ∈ Number } =>
     node = nodes[index]
     after = index + 1
     loop
@@ -45,7 +47,7 @@ Collapse { nodes, index } =>
     return TreeNodes { nodes = nodes[0, index) + [node + { open = false }] + nodes[after, length) }
 
 | Where the parent of the node at `index` is, or `index` itself at the top.
-Parent { nodes, index } =>
+Parent { nodes ∈ Array of Node, index ∈ Number } =>
     node = nodes[index]
     at = index
     loop
@@ -55,7 +57,7 @@ Parent { nodes, index } =>
     return Found { index = index }
 
 | One row's text: indentation, an arrow for a folder, the name.
-Label { node } =>
+Label { node ∈ Node } =>
     text = " "
     loop i over levels[0, node.depth)
         text = text + "  "

@@ -15,6 +15,8 @@
 | and the shortcut list. A key that runs no command goes to whatever has
 | the focus (the tree or the editor).
 
+link "length.gene.code" as length_gene
+
 defaults = [
     { key = "ctrl+n", command = "file.new" }
     { key = "ctrl+p", command = "file.quickOpen" }
@@ -161,21 +163,24 @@ modifier_order = ["ctrl", "shift", "alt"]
 parser = null
 texts = null
 
-KeysUses { json, strings as given_strings } =>
+type Entry = { key ∈ String, command ∈ String, … }
+type Keytable = { keys ∈ Object, prefixes ∈ Object, … }
+
+KeysUses { json ∈ Any, strings ∈ Any as given_strings } =>
     parser = json
     texts = given_strings
     return Using
 
 | One key (no chord) as the tty names it: lower case, modifiers in the
 | order ctrl, shift, alt — so `Shift+Ctrl+E` is `ctrl+shift+e`.
-OneKey { key } =>
-    emit Lower { value = key } to texts get lowered
-    emit Split { value = lowered.value, separator = "+" } to texts get parts
-    emit Length { value = parts.value } to core get { value as count }
-    if count < 1, return Normal { key = "" }
-    last_part = parts.value[count - 1]
+OneKey { key ∈ String } =>
+    send Lower { value = key } to texts get lowered
+    send Split { value = lowered.value, separator = "+" } to texts get parts
+    pieces = parts.value as Array of String
+    last_part = pieces[length - 1]
+    if last_part = null, return Normal { key = "" }
     mods = {}
-    loop part over parts.value[0, count - 1)
+    loop part over pieces[0, length - 1)
         mods = mods + { "$part" = true }
     name = ""
     loop mod over modifier_order
@@ -183,29 +188,29 @@ OneKey { key } =>
     return Normal { key = name + last_part }
 
 | A key or a chord, normalised part by part.
-NormalKey { key } =>
-    emit Trim { value = key } to texts get trimmed
-    emit Split { value = trimmed.value, separator = " " } to texts get steps
+NormalKey { key ∈ String } =>
+    send Trim { value = key } to texts get trimmed
+    send Split { value = trimmed.value, separator = " " } to texts get steps
     out = ""
-    loop i, step over steps.value
+    loop step over steps.value as Array of String
         if step ≠ ""
-            emit OneKey { key = step } to this get one
+            send OneKey { key = step } to this get one
             if out ≠ "", out = out + " "
             out = out + one.key
     return Normal { key = out }
 
 | A key as the menus show it: `ctrl+k ctrl+o` → `Ctrl+K Ctrl+O`.
-KeyLabel { key } =>
-    emit Split { value = key, separator = " " } to texts get steps
+KeyLabel { key ∈ String } =>
+    send Split { value = key, separator = " " } to texts get steps
     out = ""
-    loop step over steps.value
-        emit Split { value = step, separator = "+" } to texts get parts
+    loop step over steps.value as Array of String
+        send Split { value = step, separator = "+" } to texts get parts
         shown = ""
-        loop part over parts.value
+        loop part over parts.value as Array of String
             word = shown_as[part]
             if word = null
-                emit Upper { value = part } to texts get upper
-                word = upper.value
+                send Upper { value = part } to texts get upper
+                word = upper.value as String
             if shown ≠ "", shown = shown + "+"
             shown = shown + word
         if out ≠ "", out = out + " "
@@ -216,7 +221,7 @@ KeyLabel { key } =>
 | entries of keybindings.json, or null). Answers `Keytable { keys, prefixes,
 | labels, problem }`: what each key runs, the first keys of chords, each
 | command's first key as shown, and what was wrong with the user's entries.
-Bindings { user } =>
+Bindings { user ∈ Any } =>
     known = {}
     loop c over commands
         known = known + { "$c.id" = true }
@@ -225,10 +230,9 @@ Bindings { user } =>
     if user ≠ null and user ∉ Array, wrong += "keybindings.json should be a list"
     if user ∈ Array
         loop i, entry over user
-            good = entry ∈ Object
-            if good, good = entry.key ∈ String and entry.command ∈ String
-            if not good, wrong += "entry " + (i + 1) + " needs a \"key\" and a \"command\""
-            if good
+            good = entry ∈ Entry
+            if entry ∉ Entry, wrong += "entry " + (i + 1) + " needs a \"key\" and a \"command\""
+            if entry ∈ Entry
                 name = entry.command
                 if name[0] = "-", name = name[1, length)
                 | The AI chat's and the account's commands left the ide in
@@ -238,24 +242,24 @@ Bindings { user } =>
                 if known[name] ≠ true and not retired
                     wrong += "entry " + (i + 1) + ": no command \"" + name + "\""
                     good = false
-            if good, entries = entries + [entry]
+            if good and entry ∈ Entry, entries = entries + [{ key = entry.key, command = entry.command }]
     keys = {}
     loop entry over entries
-        emit NormalKey { key = entry.key } to this get normal
+        send NormalKey { key = entry.key } to this get normal
         key = normal.key
         command = entry.command
         if command[0] = "-" and keys[key] = command[1, length), keys = keys + { "$key" = null }
         if command[0] ≠ "-", keys = keys + { "$key" = command }
     prefixes = {}
-    labels = {}
+    labels ∈ Object of String = {}
     loop key, command over keys
         if command ≠ null
-            emit Split { value = key, separator = " " } to texts get steps
-            emit Length { value = steps.value } to core get { value as count }
-            first = steps.value[0]
-            if count > 1, prefixes = prefixes + { "$first" = true }
+            send Split { value = key, separator = " " } to texts get steps
+            presses = steps.value as Array of String
+            first = presses[0]
+            if presses[1] ≠ null, prefixes = prefixes + { "$first" = true }
             if labels[command] = null
-                emit KeyLabel { key = key } to this get label
+                send KeyLabel { key = key } to this get label
                 labels = labels + { "$command" = label.text }
     problem = ""
     loop i, what over wrong
@@ -264,20 +268,20 @@ Bindings { user } =>
     return Keytable { keys = keys, prefixes = prefixes, labels = labels, problem = problem }
 
 | `user`'s text (keybindings.json, or null when there is none) as a table.
-ReadBindings { text } =>
+ReadBindings { text ∈ String ∪ Null } =>
     if text = null
-        emit Bindings { user = null } to this get table
+        send Bindings { user = null } to this get table
         return table
-    emit Parse { text = text } to parser get parsed
+    send Parse { text = text } to parser get parsed
     if parsed ∈ Exception
-        emit Bindings { user = null } to this get fallback
+        send Bindings { user = null } to this get fallback
         return fallback + { problem = "keybindings.json is not valid JSON — using the defaults" }
-    emit Bindings { user = parsed.value } to this get table
+    send Bindings { user = parsed.value } to this get table
     return table
 
 | `pending` is the first key of a chord, or `""`. Answers the command to
 | run (or null), what is pending after this key, and the chord it made.
-Keymap { name, pending, table } =>
+Keymap { name ∈ String, pending ∈ String, table ∈ Keytable } =>
     if pending ≠ ""
         chord = pending + " " + name
         return Command { command = table.keys[chord], pending = "", chord = chord }
@@ -285,16 +289,16 @@ Keymap { name, pending, table } =>
     return Command { command = table.keys[name], pending = "", chord = "" }
 
 | The Keyboard Shortcuts list, from the table in use.
-Shortcuts { table } =>
+Shortcuts { table ∈ Keytable } =>
     lines = ["Keyboard Shortcuts", "", "  Change them in keybindings.json (File > Keyboard Shortcuts (JSON))", ""]
     loop c over commands
         shown = ""
         loop key, command over table.keys
             if command = c.id
-                emit KeyLabel { key = key } to this get label
+                send KeyLabel { key = key } to this get label
                 if shown ≠ "", shown = shown + ", "
                 shown = shown + label.text
-        emit Length { value = shown } to core get { value as size }
+        send Length { value = shown } to length_gene get { value as size }
         pad = "                         "[0, 25 - size)
         if size ≥ 25, pad = "  "
         lines += "  " + shown + pad + c.title + "   (" + c.id + ")"
