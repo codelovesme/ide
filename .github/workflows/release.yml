@@ -17,8 +17,8 @@ permissions:
 # Pinned, so a build is repeatable and cdlvsm never has to ask GitHub's API
 # what is latest (anonymous calls from shared runners get rate-limited).
 env:
-  CDLVSM_EUGLENA_VERSION: v0.4.3
-  CDLVSM_CODE_VERSION: v2.14.5
+  CDLVSM_EUGLENA_VERSION: v0.27.0
+  CDLVSM_CODE_VERSION: v3.0.0
 
 jobs:
   release:
